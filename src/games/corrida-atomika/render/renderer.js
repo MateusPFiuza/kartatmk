@@ -237,9 +237,14 @@ export function createRenderer(canvas, assets) {
     const pk = me;
     // position
     if (pk) {
-      const posStr = `${pk.pos}º`;
-      drawText(ctx, posStr, 4, 4, 3, pk.pos === 1 ? '#ffd23f' : '#ffffff');
-      drawText(ctx, `/${race.karts.length}`, 4 + textWidth(posStr, 3) + 2, 10, 2, '#c9d6ff');
+      const posStr = String(pk.pos);
+      const col = pk.pos === 1 ? '#ffd23f' : '#ffffff';
+      drawText(ctx, posStr, 4, 4, 3, col);
+      const ox = 4 + textWidth(posStr, 3) + 2;
+      ctx.fillStyle = '#000'; ctx.fillRect(ox + 1, 5, 4, 4); ctx.fillRect(ox + 1, 10, 4, 1);   // "º" drawn as pixels
+      ctx.fillStyle = col; ctx.fillRect(ox, 4, 4, 4); ctx.fillRect(ox, 9, 4, 1);
+      ctx.fillStyle = '#000'; ctx.fillRect(ox + 1, 5, 2, 2);
+      drawText(ctx, `/${race.karts.length}`, ox + 6, 10, 2, '#c9d6ff');
     }
     // timer
     const tt = Math.max(0, race.t);

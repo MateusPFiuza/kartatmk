@@ -40,7 +40,7 @@ export function createPodium(canvas, atlas, bgPhase) {
     // light beams
     ctx.fillStyle = 'rgba(255,210,63,0.08)';
     ctx.fillRect(68, 0, 44, BOTTOM);
-    drawText(ctx, 'PODIO FINAL', (W - textWidth('PODIO FINAL', 2)) / 2, 18, 2, '#ffd23f', '#3a1400');
+    drawText(ctx, 'PÓDIO FINAL', (W - textWidth('PÓDIO FINAL', 2)) / 2, 18, 2, '#ffd23f', '#3a1400');
     for (const s of STEPS) {
       const e = top[s.place - 1];
       const x = s.cx - STEP_W / 2;

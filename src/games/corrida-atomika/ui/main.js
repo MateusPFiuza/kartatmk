@@ -126,6 +126,7 @@ function showIntro() {
 
 function beginRace() {
   input.reset();
+  globalThis.__corridaFastForward = false;
   race = startPhase(champ);
   renderer.setPhase(race.phase, race.track);
   acc = 0; afterFinish = 0; lastItem = undefined; paused = false;
@@ -267,7 +268,7 @@ function frame(now) {
 
   if (mode === 'race' && race) {
     if (!paused) {
-      acc += realDt * TIME_SCALE;
+      acc += realDt * (globalThis.__corridaFastForward ? 10 : TIME_SCALE);   // fast-forward hook: tests only
       const me = race.karts[race.playerIndex];
       if (me.finished && race.state !== DONE) { afterFinish += realDt; if (afterFinish > 2.5) acc += realDt * 6; }
       let steps = 0;
