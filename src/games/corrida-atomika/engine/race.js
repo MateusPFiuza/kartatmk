@@ -101,7 +101,6 @@ function updateWorld(race, dt) {
 function moveKart(race, k, dt) {
   const P = race.physics, tr = race.track, st = k.st;
   let maxV = st.maxSpeed;
-  if (!k.isPlayer) maxV *= race.skill.speedFactor * k.ai.rubber;
   if (k.finished) maxV *= 0.55;
   if (k.boostT > 0) { maxV *= 1 + race.itemsCfg.items.turbo.speedBonus; k.boostT -= dt; }
   if (k.pulseT > 0) { maxV *= 1 - race.itemsCfg.items.pulse.speedPenalty; k.pulseT -= dt; }
@@ -114,6 +113,8 @@ function moveKart(race, k, dt) {
     const vGrip = Math.sqrt(P.gripFactor * st.lateral / cAbs);
     if (vGrip < maxV) maxV = vGrip;
   }
+  // CPU difficulty and rubber banding apply after the grip limit, so they also count on curves
+  if (!k.isPlayer) maxV *= race.skill.speedFactor * k.ai.rubber;
   const half = halfAt(tr, k.d);
   k.offTrack = Math.abs(k.x) > half + 3;
   if (k.offTrack) maxV *= P.offTrackFactor;

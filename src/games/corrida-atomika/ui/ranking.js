@@ -45,9 +45,9 @@ export async function saveRemote(entry) {
 export async function topRemote(n = 10) {
   const c = remoteConfig();
   if (!c) return null;
-  const url = `${c.supabaseUrl}/rest/v1/corrida_atomika_top10?select=display_name,team,character_id,total_points,total_time_ms,created_at&limit=${n}`;
-  const res = await fetch(url, { headers: { apikey: c.supabaseAnonKey } });
+  const res = await fetch(`${c.supabaseUrl}/rest/v1/rpc/corrida_atomika_top10`, {
+    method: 'POST', headers: { apikey: c.supabaseAnonKey, 'Content-Type': 'application/json' }, body: '{}' });
   if (!res.ok) return null;
-  return (await res.json()).map((r) => ({ name: r.display_name, team: r.team, charId: r.character_id, points: r.total_points,
+  return (await res.json()).slice(0, n).map((r) => ({ name: r.display_name, team: r.team, charId: r.character_id, points: r.total_points,
     time: r.total_time_ms / 1000, date: r.created_at }));
 }
