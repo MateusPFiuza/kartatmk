@@ -135,7 +135,9 @@ function moveKart(race, k, dt) {
   } else {
     k.spin = 0;
     // acceleration fades near top speed, so Acceleration matters on every curve exit, not only at the start
-    if (k.v < maxV) k.v = Math.min(maxV, k.v + st.accel * dt * (1 - P.accelFalloff * (k.v / st.maxSpeed)));
+    // turbo pushes hard (no falloff) so the +35% arrives right away
+    const a = k.boostT > 0 ? st.accel * 4 : st.accel * (1 - P.accelFalloff * (k.v / st.maxSpeed));
+    if (k.v < maxV) k.v = Math.min(maxV, k.v + a * dt);
     else k.v = Math.max(maxV, k.v - Math.max(90, (k.v - maxV) * 3) * dt);
   }
 
@@ -189,7 +191,7 @@ export function useItem(race, k) {
   if (!id || k.stunT > 0 || k.finished) return false;
   const I = race.itemsCfg.items;
   k.item = null;
-  if (id === 'turbo') { k.boostT = Math.max(k.boostT, I.turbo.durationSeconds); k.v = Math.max(k.v, k.st.maxSpeed); }
+  if (id === 'turbo') { k.boostT = Math.max(k.boostT, I.turbo.durationSeconds); k.v = Math.max(k.v, k.st.maxSpeed * 1.15); }
   else if (id === 'shield') k.shieldT = I.shield.durationSeconds;
   else if (id === 'comet') {
     const p = race.projectiles.find((q) => !q.active);
