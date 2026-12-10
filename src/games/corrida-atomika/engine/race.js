@@ -1,0 +1,315 @@
+// Race simulation: fixed-step, allocation-free in the hot loop (karts, projectiles, traps and events are preallocated pools).
+// No DOM, no timers: the UI calls stepRace(race, dt, input) at 60 Hz; the balance test calls it headless.
+import { deriveStats } from './stats.js';
+import { curvAt, halfAt } from './track.js';
+import { rankKarts } from './scoring.js';
+import { rollItem } from './items.js';
+import { aiControl, aiUseItem } from './ai.js';
+
+export const COUNTDOWN = 0, RUNNING = 1, DONE = 2;
+export const MAX_PROJECTILES = 16, MAX_TRAPS = 16, MAX_EVENTS = 64;
+const KART_LEN = 12, KART_WIDTH = 14;
+
+export function createRace({ phase, track, roster, playerIndex = -1, physics, cpuSkill, itemsCfg, rng, startDelay = 3 }) {
+  const karts = roster.map((ch, i) => {
+    const row = Math.floor(i / 2);
+    return {
+      i, charId: ch.id, char: ch, isPlayer: i === playerIndex,
+      st: deriveStats(ch.stats, physics),
+      d: -18 - row * 24, x: (i % 2 ? 0.32 : -0.32) * phase.width / 2,
+      v: 0, steer: 0, latV: 0, bumpV: 0,
+      item: null, boostT: 0, shieldT: 0, stunT: 0, pulseT: 0, invulnT: 0, spin: 0,
+      offTrack: false, inDust: false, finished: false, finishTime: 0, pos: i + 1,
+      startTapped: false,
+      ai: { lane: 0, laneT: 0, steer: 0, itemT: 0, rubber: 1 },
+    };
+  });
+  const projectiles = Array.from({ length: MAX_PROJECTILES }, () => ({ active: false, owner: -1, d: 0, x: 0, v: 0, t: 0, target: -1 }));
+  const traps = Array.from({ length: MAX_TRAPS }, () => ({ active: false, owner: -1, d: 0, x: 0, t: 0 }));
+  const events = Array.from({ length: MAX_EVENTS }, () => ({ type: '', k: -1, d: 0, x: 0 }));
+  return {
+    phase, track, physics, skill: cpuSkill, itemsCfg, rng, karts, playerIndex,
+    projectiles, traps, events, eventCount: 0,
+    order: new Int8Array(karts.length),
+    state: COUNTDOWN, countdown: startDelay, t: 0, finishedCount: 0,
+    timeLimit: track.length / physics.baseSpeed * 3 + 30,
+  };
+}
+
+export function emit(race, type, k, d = 0, x = 0) {
+  if (race.eventCount >= MAX_EVENTS) return;
+  const e = race.events[race.eventCount++];
+  e.type = type; e.k = k; e.d = d; e.x = x;
+}
+
+/** Player tap during countdown: perfect timing (just before GO) earns a start boost. */
+export function tapStart(race, k) {
+  const kart = race.karts[k];
+  if (!kart || kart.startTapped || race.state !== COUNTDOWN) return false;
+  kart.startTapped = true;
+  if (race.countdown <= race.physics.startWindowSeconds) { kart.boostT = -1; return true; } // marker: applied at GO
+  return false;
+}
+
+/** input: { steer: -1..1, useItem: bool } for the player kart (ignored when playerIndex < 0). */
+export function stepRace(race, dt, input) {
+  if (race.state === DONE) return;
+  const { karts } = race;
+  if (race.state === COUNTDOWN) {
+    const before = race.countdown;
+    race.countdown -= dt;
+    if (Math.ceil(before) !== Math.ceil(race.countdown) && race.countdown > 0) emit(race, 'count', -1, Math.ceil(race.countdown));
+    if (race.countdown <= 0) {
+      race.state = RUNNING;
+      emit(race, 'go', -1);
+      for (const k of karts) {
+        const cpuBoost = !k.isPlayer && race.rng.next() < race.skill.startBoostChance;
+        if (k.boostT === -1 || cpuBoost) { k.boostT = race.physics.startBoostSeconds; k.v = k.st.maxSpeed * 0.5; emit(race, 'startboost', k.i); }
+        else k.boostT = 0;
+      }
+    }
+    return;
+  }
+  race.t += dt;
+  updateWorld(race, dt);
+  for (let i = 0; i < karts.length; i++) {
+    const k = karts[i];
+    if (k.isPlayer && !k.finished) {
+      k.steer = input ? input.steer : 0;
+      if (input && input.useItem) useItem(race, k);
+    } else {
+      aiControl(race, k, dt);
+      if (!k.finished) aiUseItem(race, k, dt);
+    }
+    moveKart(race, k, dt);
+  }
+  collideKarts(race);
+  updateProjectiles(race, dt);
+  updateTraps(race, dt);
+  rankKarts(karts, race.order);
+  updateRubberBand(race);
+  if (race.finishedCount >= karts.length) { race.state = DONE; emit(race, 'done', -1); }
+  else if (race.t > race.timeLimit) finishByEstimate(race);
+}
+
+function updateWorld(race, dt) {
+  const t = race.t;
+  for (const a of race.track.asteroids) a.x = a.x0 + a.amp * Math.sin(t * a.speed + a.phase);
+  for (const b of race.track.boxes) if (b.respawn > 0) b.respawn -= dt;
+}
+
+function moveKart(race, k, dt) {
+  const P = race.physics, tr = race.track, st = k.st;
+  let maxV = st.maxSpeed;
+  if (!k.isPlayer) maxV *= race.skill.speedFactor * k.ai.rubber;
+  if (k.finished) maxV *= 0.55;
+  if (k.boostT > 0) { maxV *= 1 + race.itemsCfg.items.turbo.speedBonus; k.boostT -= dt; }
+  if (k.pulseT > 0) { maxV *= 1 - race.itemsCfg.items.pulse.speedPenalty; k.pulseT -= dt; }
+  if (k.shieldT > 0) { k.shieldT -= dt; if (k.shieldT <= 0) emit(race, 'shieldoff', k.i); }
+  if (k.invulnT > 0) k.invulnT -= dt;
+
+  // grip limit: on a curve no kart can go faster than its lateral grip allows (depends on Control, not on Speed)
+  const cAbs = Math.abs(curvAt(tr, k.d + k.v * 0.25));
+  if (cAbs > 1e-6) {
+    const vGrip = Math.sqrt(P.gripFactor * st.lateral / cAbs);
+    if (vGrip < maxV) maxV = vGrip;
+  }
+  const half = halfAt(tr, k.d);
+  k.offTrack = Math.abs(k.x) > half + 3;
+  if (k.offTrack) maxV *= P.offTrackFactor;
+  k.inDust = false;
+  for (const z of tr.dust) {
+    if (k.d >= z.d && k.d <= z.d + z.len && Math.abs(k.x - z.x) < z.w / 2 + 4) { k.inDust = true; maxV *= 0.65; break; }
+  }
+  for (const b of tr.boosts) {
+    if (k.d >= b.d && k.d <= b.d + b.len && Math.abs(k.x - b.x) < b.w / 2 + 3) {
+      if (k.boostT < P.boostPadSeconds * 0.5) emit(race, 'pad', k.i);
+      if (k.boostT < P.boostPadSeconds) k.boostT = P.boostPadSeconds;
+    }
+  }
+
+  if (k.stunT > 0) {
+    k.stunT -= dt;
+    k.spin += dt * 14;
+    k.v = Math.max(0, k.v - 120 * dt);
+  } else {
+    k.spin = 0;
+    // acceleration fades near top speed, so Acceleration matters on every curve exit, not only at the start
+    if (k.v < maxV) k.v = Math.min(maxV, k.v + st.accel * dt * (1 - P.accelFalloff * (k.v / st.maxSpeed)));
+    else k.v = Math.max(maxV, k.v - Math.max(90, (k.v - maxV) * 3) * dt);
+  }
+
+  // lateral: steering against centrifugal drift on curves (scales with v^2, so fast karts need more control)
+  const steer = k.stunT > 0 ? 0 : k.steer;
+  const drift = curvAt(tr, k.d) * k.v * k.v * P.centrifugal;
+  k.x += (steer * st.lateral - drift + k.bumpV) * dt;
+  k.bumpV *= Math.max(0, 1 - 8 * dt);
+  const lim = half + P.shoulder;
+  if (k.x > lim) k.x = lim; else if (k.x < -lim) k.x = -lim;
+
+  k.d += k.v * dt;
+  if (!k.finished && k.d >= tr.length) {
+    k.finished = true;
+    k.finishTime = race.t - (k.d - tr.length) / Math.max(1, k.v);
+    race.finishedCount++;
+    emit(race, 'finish', k.i);
+  }
+
+  // item boxes
+  for (const b of tr.boxes) {
+    if (b.respawn > 0) continue;
+    if (Math.abs(k.d - b.d) < 8 && Math.abs(k.x - b.x) < 11) {
+      b.respawn = race.itemsCfg.boxRespawnSeconds;
+      if (!k.item && !k.finished) {
+        k.item = rollItem(k.pos, race.itemsCfg, race.rng);
+        k.ai.itemT = 0;
+        emit(race, 'pickup', k.i, b.d, b.x);
+      } else emit(race, 'boxbreak', k.i, b.d, b.x);
+    }
+  }
+  // asteroids
+  for (const a of tr.asteroids) {
+    if (Math.abs(k.d - a.d) < a.r + 5 && Math.abs(k.x - a.x) < a.r + 6) hitKart(race, k, null, 'asteroid');
+  }
+}
+
+export function hitKart(race, k, stunSeconds, cause) {
+  if (k.invulnT > 0 || k.finished) return false;
+  if (k.shieldT > 0) { k.shieldT = 0; k.invulnT = 0.4; emit(race, 'shieldblock', k.i); return false; }
+  k.v *= k.st.retain;
+  k.stunT = stunSeconds ?? k.st.stunSeconds;
+  k.boostT = 0;
+  k.invulnT = k.stunT + race.physics.hitInvulnSeconds;
+  emit(race, 'hit', k.i, 0, cause === 'comet' ? 1 : cause === 'blackhole' ? 2 : cause === 'asteroid' ? 3 : 0);
+  return true;
+}
+
+export function useItem(race, k) {
+  const id = k.item;
+  if (!id || k.stunT > 0 || k.finished) return false;
+  const I = race.itemsCfg.items;
+  k.item = null;
+  if (id === 'turbo') { k.boostT = Math.max(k.boostT, I.turbo.durationSeconds); k.v = Math.max(k.v, k.st.maxSpeed); }
+  else if (id === 'shield') k.shieldT = I.shield.durationSeconds;
+  else if (id === 'comet') {
+    const p = race.projectiles.find((q) => !q.active);
+    if (p) { p.active = true; p.owner = k.i; p.d = k.d + 14; p.x = k.x; p.v = k.v + I.comet.speed; p.t = I.comet.lifetimeSeconds; p.target = -1; }
+  } else if (id === 'blackhole') {
+    const tp = race.traps.find((q) => !q.active);
+    if (tp) { tp.active = true; tp.owner = k.i; tp.d = k.d - I.blackhole.dropDistance; tp.x = k.x; tp.t = I.blackhole.lifetimeSeconds; }
+  } else if (id === 'pulse') {
+    for (const o of race.karts) {
+      if (o === k || o.d <= k.d || o.finished) continue;
+      if (o.shieldT > 0) { o.shieldT = 0; emit(race, 'shieldblock', o.i); continue; }
+      o.pulseT = I.pulse.durationSeconds;
+      emit(race, 'pulsed', o.i);
+    }
+  }
+  emit(race, 'use', k.i, 0, ['turbo', 'shield', 'comet', 'blackhole', 'pulse'].indexOf(id));
+  return true;
+}
+
+function collideKarts(race) {
+  const ks = race.karts, P = race.physics;
+  for (let a = 0; a < ks.length; a++) {
+    for (let b = a + 1; b < ks.length; b++) {
+      const A = ks[a], B = ks[b];
+      const dd = A.d - B.d, dx = A.x - B.x;
+      if (dd > -KART_LEN && dd < KART_LEN && dx > -KART_WIDTH && dx < KART_WIDTH) {
+        const s = dx >= 0 ? 1 : -1;
+        const overlap = (KART_WIDTH - Math.abs(dx)) / 2;
+        A.x += s * overlap; B.x -= s * overlap;
+        A.bumpV = s * P.bumpPush; B.bumpV = -s * P.bumpPush;
+        const back = dd >= 0 ? B : A;
+        back.v *= 1 - P.bumpSpeedLoss;
+        if (A.isPlayer || B.isPlayer) emit(race, 'bump', A.isPlayer ? A.i : B.i);
+      }
+    }
+  }
+}
+
+function updateProjectiles(race, dt) {
+  const C = race.itemsCfg.items.comet;
+  for (const p of race.projectiles) {
+    if (!p.active) continue;
+    p.t -= dt;
+    if (p.t <= 0 || p.d > race.track.total - 10) { p.active = false; continue; }
+    // light homing toward the nearest kart ahead within range
+    let best = -1, bestDd = C.range;
+    for (const o of race.karts) {
+      if (o.i === p.owner || o.finished) continue;
+      const dd = o.d - p.d;
+      if (dd > -4 && dd < bestDd) { bestDd = dd; best = o.i; }
+    }
+    p.target = best;
+    if (best >= 0) {
+      const tx = race.karts[best].x;
+      const m = C.homing * dt;
+      p.x += Math.max(-m, Math.min(m, tx - p.x));
+    }
+    p.d += p.v * dt;
+    for (const o of race.karts) {
+      if (o.i === p.owner) continue;
+      if (Math.abs(o.d - p.d) < 10 && Math.abs(o.x - p.x) < 10) {
+        hitKart(race, o, C.stunSeconds, 'comet');
+        p.active = false;
+        emit(race, 'cometHit', o.i, p.d, p.x);
+        break;
+      }
+    }
+  }
+}
+
+function updateTraps(race, dt) {
+  const B = race.itemsCfg.items.blackhole;
+  const life = B.lifetimeSeconds;
+  for (const tp of race.traps) {
+    if (!tp.active) continue;
+    tp.t -= dt;
+    if (tp.t <= 0) { tp.active = false; continue; }
+    for (const o of race.karts) {
+      if (o.i === tp.owner && life - tp.t < 1) continue;   // grace time for the one who dropped it
+      if (Math.abs(o.d - tp.d) < B.radius && Math.abs(o.x - tp.x) < B.radius + 5) {
+        if (hitKart(race, o, null, 'blackhole') || o.shieldT === 0) { tp.active = false; emit(race, 'trapHit', o.i, tp.d, tp.x); break; }
+      }
+    }
+  }
+}
+
+// Light rubber banding (max +/- rubberBandMax): CPUs speed up when far behind the reference and ease off when far ahead.
+// Reference = player; in CPU-only races (balance test), the field average.
+function updateRubberBand(race) {
+  const P = race.physics;
+  let ref;
+  if (race.playerIndex >= 0) ref = race.karts[race.playerIndex].d;
+  else { ref = 0; for (const k of race.karts) ref += k.d; ref /= race.karts.length; }
+  for (const k of race.karts) {
+    if (k.isPlayer) continue;
+    const f = Math.max(-1, Math.min(1, (ref - k.d) / P.rubberBandRange));
+    k.ai.rubber = 1 + f * P.rubberBandMax;
+  }
+}
+
+function finishByEstimate(race) {
+  for (const k of race.karts) {
+    if (k.finished) continue;
+    k.finished = true;
+    k.finishTime = race.t + (race.track.length - k.d) / Math.max(40, k.v || k.st.maxSpeed * 0.8);
+    race.finishedCount++;
+  }
+  rankKarts(race.karts, race.order);
+  race.state = DONE;
+  emit(race, 'done', -1);
+}
+
+/** Ends the race now, estimating times for karts still running (used after the player finishes). */
+export const forceFinish = finishByEstimate;
+
+/** Final results in position order: [{charId, position, time, isPlayer}] */
+export function raceResults(race) {
+  rankKarts(race.karts, race.order);
+  return Array.from(race.order, (i, n) => {
+    const k = race.karts[i];
+    return { charId: k.charId, position: n + 1, time: k.finishTime, isPlayer: k.isPlayer };
+  });
+}

@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <meta name="theme-color" content="#0B1033">
+  <meta name="description" content="Corrida Atômika: mini game de kart do Geração Atômika 2026.">
+  <title>Corrida Atômika</title>
+  <link rel="icon" href="src/games/corrida-atomika/assets/icon.png">
+  <link rel="stylesheet" href="src/games/corrida-atomika/ui/style.css">
+</head>
+<body>
+  <main id="stage" aria-label="Corrida Atômika">
+    <canvas id="game" width="180" height="320" aria-hidden="true"></canvas>
+
+    <section class="screen" id="scr-loading"><p class="blink">Carregando…</p></section>
+
+    <section class="screen" id="scr-title" hidden>
+      <div class="logo"><span>Corrida</span><strong>Atômika</strong></div>
+      <p class="sub">Geração Atômika 2026</p>
+      <div class="stack bottom">
+        <button class="btn primary" data-act="play">Jogar</button>
+        <button class="btn" data-act="ranking">Ranking</button>
+        <p class="hint">Arraste o dedo para os lados para dirigir. O kart acelera sozinho.</p>
+      </div>
+    </section>
+
+    <section class="screen" id="scr-select" hidden>
+      <h2>Escolha seu piloto</h2>
+      <div class="detail">
+        <div class="portrait big" id="sel-portrait"></div>
+        <div class="detail-text">
+          <h3 id="sel-name"></h3>
+          <dl class="stats" id="sel-stats"></dl>
+        </div>
+      </div>
+      <div class="grid" id="sel-grid" role="radiogroup" aria-label="Pilotos"></div>
+      <div class="row bottom">
+        <button class="btn" data-act="back">Voltar</button>
+        <button class="btn primary" data-act="confirm">Correr</button>
+      </div>
+    </section>
+
+    <section class="screen card-screen" id="scr-intro" hidden>
+      <div class="card">
+        <p class="tag" id="intro-tag"></p>
+        <h2 id="intro-name"></h2>
+        <p class="diff" id="intro-diff"></p>
+        <p class="tip" id="intro-tip"></p>
+        <p class="hint">Na contagem, toque na tela logo antes do VAI para largar com turbo.</p>
+        <button class="btn primary" data-act="start">Começar</button>
+      </div>
+    </section>
+
+    <div id="hud" hidden>
+      <button class="icon-btn" id="btn-pause" aria-label="Pausar">II</button>
+      <button id="btn-item" aria-label="Usar item"><canvas id="item-icon" width="16" height="16"></canvas><span>Item</span></button>
+      <p id="toast" aria-live="polite"></p>
+    </div>
+
+    <section class="screen dim" id="scr-pause" hidden>
+      <h2>Pausa</h2>
+      <div class="stack">
+        <button class="btn primary" data-act="resume">Continuar</button>
+        <button class="btn" data-act="restart">Reiniciar fase</button>
+        <button class="btn" data-act="quit">Sair para o início</button>
+      </div>
+    </section>
+
+    <section class="screen dim" id="scr-results" hidden>
+      <h2 id="res-title">Resultado</h2>
+      <ol class="table" id="res-table"></ol>
+      <div class="row bottom"><button class="btn primary" data-act="to-standings">Classificação geral</button></div>
+    </section>
+
+    <section class="screen dim" id="scr-standings" hidden>
+      <h2>Classificação geral</h2>
+      <p class="sub" id="std-sub"></p>
+      <ol class="table" id="std-table"></ol>
+      <div class="row bottom">
+        <button class="btn" data-act="restart-all">Recomeçar</button>
+        <button class="btn primary" data-act="next" id="btn-next">Próxima fase</button>
+      </div>
+    </section>
+
+    <section class="screen podium" id="scr-podium" hidden>
+      <p id="pod-band" hidden></p>
+      <div class="stack bottom" id="pod-actions" hidden>
+        <div class="row">
+          <button class="btn" data-act="to-final-standings">Ver classificação</button>
+          <button class="btn primary" data-act="again">Jogar de novo</button>
+        </div>
+        <button class="btn" data-act="ranking">Ranking top 10</button>
+      </div>
+    </section>
+
+    <section class="screen dim" id="scr-ranking" hidden>
+      <h2>Ranking top 10</h2>
+      <form id="rank-form" hidden>
+        <label for="rank-name">Seu nome no ranking</label>
+        <div class="row">
+          <input id="rank-name" maxlength="20" autocomplete="nickname" placeholder="Apelido">
+          <button class="btn primary" type="submit">Salvar</button>
+        </div>
+      </form>
+      <ol class="table" id="rank-table"></ol>
+      <p class="hint" id="rank-note"></p>
+      <div class="row bottom"><button class="btn primary" data-act="close-ranking">Voltar</button></div>
+    </section>
+  </main>
+
+  <button id="btn-mute" class="icon-btn" aria-label="Desligar som" aria-pressed="false">♪</button>
+  <div id="rotate" role="alert"><p>Gire o aparelho para a vertical para jogar.</p></div>
+  <noscript>Ative o JavaScript para jogar.</noscript>
+  <script type="module" src="src/games/corrida-atomika/ui/main.js"></script>
+</body>
+</html>

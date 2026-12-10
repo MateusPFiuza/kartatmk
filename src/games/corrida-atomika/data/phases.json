@@ -1,0 +1,641 @@
+{
+ "_comment": "Pistas e física. curve = curvatura em unidades de 0,0001/px (positivo vira para a direita). x das features é fração da meia largura (-1 a 1). d é a distância em px.",
+ "physics": {
+  "baseSpeed": 210,
+  "accelBase": 60,
+  "lateralBase": 115,
+  "centrifugal": 1.5,
+  "shoulder": 16,
+  "offTrackFactor": 0.5,
+  "bumpPush": 55,
+  "bumpSpeedLoss": 0.04,
+  "hitInvulnSeconds": 0.6,
+  "startBoostSeconds": 1.1,
+  "startWindowSeconds": 0.35,
+  "boostPadSeconds": 0.9,
+  "rubberBandMax": 0.08,
+  "rubberBandRange": 600,
+  "gripFactor": 0.11,
+  "accelFalloff": 0.8,
+  "formulas": {
+   "speed": [
+    0.955,
+    0.015
+   ],
+   "accel": [
+    0.8,
+    0.1
+   ],
+   "control": [
+    0.95,
+    0.04
+   ],
+   "retain": [
+    0.52,
+    0.05
+   ],
+   "stun": [
+    1.1,
+    -0.09
+   ]
+  }
+ },
+ "cpuSkills": {
+  "easy": {
+   "speedFactor": 0.9,
+   "steerGain": 2.2,
+   "reaction": 5,
+   "laneSpread": 0.6,
+   "lineSkill": 0.2,
+   "hazardSkill": 0.35,
+   "boxSeek": 0.25,
+   "itemUse": 0.5,
+   "startBoostChance": 0.1
+  },
+  "medium": {
+   "speedFactor": 0.95,
+   "steerGain": 3,
+   "reaction": 8,
+   "laneSpread": 0.45,
+   "lineSkill": 0.5,
+   "hazardSkill": 0.6,
+   "boxSeek": 0.5,
+   "itemUse": 0.75,
+   "startBoostChance": 0.3
+  },
+  "hard": {
+   "speedFactor": 0.985,
+   "steerGain": 3.8,
+   "reaction": 12,
+   "laneSpread": 0.35,
+   "lineSkill": 0.8,
+   "hazardSkill": 0.85,
+   "boxSeek": 0.75,
+   "itemUse": 1,
+   "startBoostChance": 0.55
+  }
+ },
+ "phases": [
+  {
+   "id": "orbita",
+   "name": "Órbita",
+   "difficulty": "Fácil",
+   "tip": "Curvas suaves: segure o dedo e passe pela faixa de turbo no meio da pista.",
+   "cpuSkill": "easy",
+   "music": "orbita",
+   "width": 120,
+   "segments": [
+    {
+     "len": 500,
+     "curve": 0
+    },
+    {
+     "len": 700,
+     "curve": 4
+    },
+    {
+     "len": 500,
+     "curve": 0
+    },
+    {
+     "len": 800,
+     "curve": -5
+    },
+    {
+     "len": 600,
+     "curve": 0
+    },
+    {
+     "len": 900,
+     "curve": 6
+    },
+    {
+     "len": 500,
+     "curve": 0
+    },
+    {
+     "len": 700,
+     "curve": -4
+    },
+    {
+     "len": 600,
+     "curve": 3
+    },
+    {
+     "len": 700,
+     "curve": 0
+    },
+    {
+     "len": 800,
+     "curve": -5
+    },
+    {
+     "len": 600,
+     "curve": 0
+    },
+    {
+     "len": 700,
+     "curve": 0
+    }
+   ],
+   "length": 8600,
+   "boosts": [
+    {
+     "d": 2900,
+     "x": 0,
+     "w": 36,
+     "len": 70
+    }
+   ],
+   "dust": [],
+   "asteroids": [],
+   "itemRows": [
+    1100,
+    2450,
+    3800,
+    5100,
+    6450,
+    7800
+   ],
+   "palette": {
+    "space": "#0B1033",
+    "space2": "#1B2A6B",
+    "road": "#3A4570",
+    "roadAlt": "#34405F",
+    "line": "#C9D6FF",
+    "shoulder": "#232B4A",
+    "curbA": "#E23B3B",
+    "curbB": "#F4F4F4",
+    "boost": "#FFD23F",
+    "dust": "#9B5DE5",
+    "accent": "#4FC3F7"
+   }
+  },
+  {
+   "id": "nebulosa",
+   "name": "Nebulosa",
+   "difficulty": "Média",
+   "tip": "Desvie da poeira roxa e corte por dentro das curvas para pegar o turbo.",
+   "cpuSkill": "medium",
+   "music": "nebulosa",
+   "width": 100,
+   "segments": [
+    {
+     "len": 550,
+     "curve": 0
+    },
+    {
+     "len": 650,
+     "curve": 7
+    },
+    {
+     "len": 650,
+     "curve": -7
+    },
+    {
+     "len": 550,
+     "curve": 0
+    },
+    {
+     "len": 800,
+     "curve": 8
+    },
+    {
+     "len": 550,
+     "curve": -8
+    },
+    {
+     "len": 450,
+     "curve": 0
+    },
+    {
+     "len": 650,
+     "curve": -7
+    },
+    {
+     "len": 800,
+     "curve": 7
+    },
+    {
+     "len": 550,
+     "curve": 0
+    },
+    {
+     "len": 650,
+     "curve": 8
+    },
+    {
+     "len": 650,
+     "curve": -8
+    },
+    {
+     "len": 550,
+     "curve": 0
+    },
+    {
+     "len": 800,
+     "curve": -6
+    },
+    {
+     "len": 650,
+     "curve": 6
+    },
+    {
+     "len": 550,
+     "curve": 0
+    },
+    {
+     "len": 800,
+     "curve": 5
+    },
+    {
+     "len": 900,
+     "curve": 0
+    }
+   ],
+   "length": 11750,
+   "boosts": [
+    {
+     "d": 810,
+     "x": 0.55,
+     "w": 26,
+     "len": 60
+    },
+    {
+     "d": 1460,
+     "x": -0.55,
+     "w": 26,
+     "len": 60
+    },
+    {
+     "d": 2720,
+     "x": 0.55,
+     "w": 26,
+     "len": 60
+    },
+    {
+     "d": 3420,
+     "x": -0.55,
+     "w": 26,
+     "len": 60
+    },
+    {
+     "d": 4460,
+     "x": -0.55,
+     "w": 26,
+     "len": 60
+    },
+    {
+     "d": 5170,
+     "x": 0.55,
+     "w": 26,
+     "len": 60
+    },
+    {
+     "d": 6460,
+     "x": 0.55,
+     "w": 26,
+     "len": 60
+    },
+    {
+     "d": 7110,
+     "x": -0.55,
+     "w": 26,
+     "len": 60
+    },
+    {
+     "d": 8370,
+     "x": -0.55,
+     "w": 26,
+     "len": 60
+    },
+    {
+     "d": 9110,
+     "x": 0.55,
+     "w": 26,
+     "len": 60
+    },
+    {
+     "d": 10370,
+     "x": 0.55,
+     "w": 26,
+     "len": 60
+    }
+   ],
+   "dust": [
+    {
+     "d": 2015,
+     "len": 150,
+     "x": -0.25,
+     "w": 44
+    },
+    {
+     "d": 3885,
+     "len": 150,
+     "x": 0.3,
+     "w": 44
+    },
+    {
+     "d": 5815,
+     "len": 150,
+     "x": -0.25,
+     "w": 44
+    },
+    {
+     "d": 7665,
+     "len": 150,
+     "x": 0.3,
+     "w": 44
+    },
+    {
+     "d": 9665,
+     "len": 150,
+     "x": -0.25,
+     "w": 44
+    },
+    {
+     "d": 11120,
+     "len": 150,
+     "x": 0.3,
+     "w": 44
+    }
+   ],
+   "asteroids": [],
+   "itemRows": [
+    1300,
+    3300,
+    5300,
+    7300,
+    9300
+   ],
+   "palette": {
+    "space": "#1A0B2E",
+    "space2": "#5B1E5F",
+    "road": "#4A3560",
+    "roadAlt": "#422F56",
+    "line": "#F7C6FF",
+    "shoulder": "#2A1C3A",
+    "curbA": "#E23B3B",
+    "curbB": "#F4F4F4",
+    "boost": "#FFD23F",
+    "dust": "#A855F7",
+    "accent": "#FF7AC6"
+   },
+   "physics": {
+    "gripFactor": 0.2,
+    "formulas": {
+     "retain": [
+      0.45,
+      0.07
+     ],
+     "stun": [
+      1.2,
+      -0.12
+     ]
+    }
+   }
+  },
+  {
+   "id": "asteroides",
+   "name": "Cinturão de Asteroides",
+   "difficulty": "Difícil",
+   "tip": "Os asteroides vão e voltam: espere a brecha e guarde o escudo para o trecho estreito.",
+   "cpuSkill": "hard",
+   "music": "asteroides",
+   "width": 90,
+   "segments": [
+    {
+     "len": 650,
+     "curve": 0
+    },
+    {
+     "len": 800,
+     "curve": 10
+    },
+    {
+     "len": 650,
+     "curve": -10
+    },
+    {
+     "len": 500,
+     "curve": 0
+    },
+    {
+     "len": 800,
+     "curve": 11
+    },
+    {
+     "len": 650,
+     "curve": 0,
+     "width": 75
+    },
+    {
+     "len": 800,
+     "curve": -11,
+     "width": 75
+    },
+    {
+     "len": 500,
+     "curve": 0,
+     "width": 75
+    },
+    {
+     "len": 800,
+     "curve": 9
+    },
+    {
+     "len": 650,
+     "curve": -9
+    },
+    {
+     "len": 800,
+     "curve": 0
+    },
+    {
+     "len": 650,
+     "curve": 10
+    },
+    {
+     "len": 650,
+     "curve": -10
+    },
+    {
+     "len": 500,
+     "curve": 0
+    },
+    {
+     "len": 800,
+     "curve": -11
+    },
+    {
+     "len": 650,
+     "curve": 11
+    },
+    {
+     "len": 650,
+     "curve": 0
+    },
+    {
+     "len": 1800,
+     "curve": 0
+    }
+   ],
+   "length": 13300,
+   "boosts": [
+    {
+     "d": 3990,
+     "x": 0,
+     "w": 28,
+     "len": 60
+    },
+    {
+     "d": 7980,
+     "x": -0.4,
+     "w": 26,
+     "len": 60
+    },
+    {
+     "d": 11800,
+     "x": -0.5,
+     "w": 26,
+     "len": 50
+    },
+    {
+     "d": 12100,
+     "x": 0.5,
+     "w": 26,
+     "len": 50
+    },
+    {
+     "d": 12400,
+     "x": -0.5,
+     "w": 26,
+     "len": 50
+    },
+    {
+     "d": 12700,
+     "x": 0.5,
+     "w": 26,
+     "len": 50
+    },
+    {
+     "d": 13000,
+     "x": -0.5,
+     "w": 26,
+     "len": 50
+    }
+   ],
+   "dust": [],
+   "asteroids": [
+    {
+     "d": 1400,
+     "x": -0.3,
+     "amp": 0.45,
+     "speed": 1.1,
+     "phase": 0
+    },
+    {
+     "d": 2400,
+     "x": 0,
+     "amp": 0.45,
+     "speed": 1.35,
+     "phase": 1.3
+    },
+    {
+     "d": 3400,
+     "x": 0.3,
+     "amp": 0.45,
+     "speed": 1.6,
+     "phase": 2.6
+    },
+    {
+     "d": 4400,
+     "x": -0.3,
+     "amp": 0.45,
+     "speed": 1.85,
+     "phase": 3.9
+    },
+    {
+     "d": 5400,
+     "x": 0,
+     "amp": 0.45,
+     "speed": 1.1,
+     "phase": 5.2
+    },
+    {
+     "d": 6400,
+     "x": 0.3,
+     "amp": 0.45,
+     "speed": 1.35,
+     "phase": 6.5
+    },
+    {
+     "d": 7400,
+     "x": -0.3,
+     "amp": 0.45,
+     "speed": 1.6,
+     "phase": 7.8
+    },
+    {
+     "d": 8400,
+     "x": 0,
+     "amp": 0.45,
+     "speed": 1.85,
+     "phase": 9.1
+    },
+    {
+     "d": 9400,
+     "x": 0.3,
+     "amp": 0.45,
+     "speed": 1.1,
+     "phase": 10.4
+    },
+    {
+     "d": 10400,
+     "x": -0.3,
+     "amp": 0.45,
+     "speed": 1.35,
+     "phase": 11.7
+    }
+   ],
+   "itemRows": [
+    1000,
+    3700,
+    6400,
+    9100,
+    11650,
+    11950,
+    12250,
+    12550,
+    12850,
+    13150
+   ],
+   "palette": {
+    "space": "#2A0B06",
+    "space2": "#7A2412",
+    "road": "#5A3A2E",
+    "roadAlt": "#503328",
+    "line": "#FFD9B0",
+    "shoulder": "#33201A",
+    "curbA": "#E23B3B",
+    "curbB": "#F4F4F4",
+    "boost": "#FFD23F",
+    "dust": "#A855F7",
+    "accent": "#FF8A3D"
+   },
+   "physics": {
+    "gripFactor": 0.25,
+    "formulas": {
+     "retain": [
+      0.57,
+      0.035
+     ],
+     "stun": [
+      1,
+      -0.06
+     ]
+    }
+   }
+  }
+ ]
+}

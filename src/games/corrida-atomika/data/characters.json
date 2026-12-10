@@ -1,0 +1,14 @@
+{
+  "_comment": "Stats na ordem speed (Velocidade), accel (Aceleração), control (Controle), resist (Resistência). Escala 1 a 5, soma 14. enabled=false remove o personagem do jogo.",
+  "characters": [
+    { "id": "santa-faustina", "name": "Santa Faustina", "shortName": "Faustina", "initials": "SF", "kind": "saint", "enabled": true, "kartColor": "#4FA3E0", "accentColor": "#FFFFFF", "stats": { "speed": 2, "accel": 4, "control": 5, "resist": 3 } },
+    { "id": "santa-teresa-de-calcuta", "name": "Santa Teresa de Calcutá", "shortName": "Madre Teresa", "initials": "TC", "kind": "saint", "enabled": true, "kartColor": "#2F5FC4", "accentColor": "#F2F2F2", "stats": { "speed": 2, "accel": 3, "control": 4, "resist": 5 } },
+    { "id": "sao-joao-paulo-ii", "name": "São João Paulo II", "shortName": "João Paulo II", "initials": "JP", "kind": "saint", "enabled": true, "kartColor": "#E8C547", "accentColor": "#FFFFFF", "stats": { "speed": 4, "accel": 3, "control": 3, "resist": 4 } },
+    { "id": "sao-francisco-de-assis", "name": "São Francisco de Assis", "shortName": "Francisco", "initials": "FA", "kind": "saint", "enabled": true, "kartColor": "#5FA24A", "accentColor": "#8A5A34", "stats": { "speed": 3, "accel": 5, "control": 4, "resist": 2 } },
+    { "id": "thayna-azevedo", "name": "Thayná Azevedo", "shortName": "Thayná", "initials": "TA", "kind": "lineup", "enabled": true, "kartColor": "#E0559A", "accentColor": "#FFE066", "stats": { "speed": 3, "accel": 4, "control": 4, "resist": 3 } },
+    { "id": "guilherme-martins", "name": "Guilherme Martins", "shortName": "Guilherme", "initials": "GM", "kind": "lineup", "enabled": true, "kartColor": "#E04A3A", "accentColor": "#FFFFFF", "stats": { "speed": 5, "accel": 2, "control": 3, "resist": 4 } },
+    { "id": "charles-vieira", "name": "Charles Vieira", "shortName": "Charles", "initials": "CV", "kind": "lineup", "enabled": true, "kartColor": "#F08A24", "accentColor": "#1E2A44", "stats": { "speed": 4, "accel": 4, "control": 2, "resist": 4 } },
+    { "id": "emerson-almeida", "name": "Emerson Almeida", "shortName": "Emerson", "initials": "EA", "kind": "lineup", "enabled": true, "kartColor": "#8E5BD6", "accentColor": "#7FE0D0", "stats": { "speed": 3, "accel": 3, "control": 5, "resist": 3 } },
+    { "id": "joao-claudio-rufino", "name": "João Cláudio Rufino", "shortName": "João Cláudio", "initials": "JC", "kind": "lineup", "enabled": true, "kartColor": "#2FB59A", "accentColor": "#FFFFFF", "stats": { "speed": 4, "accel": 2, "control": 4, "resist": 4 } }
+  ]
+}
