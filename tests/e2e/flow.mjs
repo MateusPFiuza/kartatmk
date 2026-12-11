@@ -1,4 +1,6 @@
-// End-to-end flow on an emulated Pixel 5: title -> select -> 3 phases (intro, race, results, standings) -> podium -> ranking.
+// End-to-end flow on an emulated Pixel 5: title -> how to play -> select -> 3 phases (intro, race, results, standings) -> podium
+// -> ranking. Phase 1 shows the first-race tips on the track; the test checks them and then skips them with the "Pular" button
+// (other tests use ?tutorial=0 to never show them).
 // The player kart runs on autopilot (?autopilot=1) at 8x simulation speed. Fails on any console error.
 // Usage: node tests/e2e/flow.mjs   (screenshots in tests/e2e/output/)
 import { mkdirSync } from 'node:fs';
@@ -26,17 +28,29 @@ const visible = (id, timeout = 15000) => page.waitForSelector(`#scr-${id}:not([h
 try {
   await page.goto('http://127.0.0.1:8124/?autopilot=1&speed=8&seed=11');
   await visible('title'); await page.waitForTimeout(600); await shot('titulo');
+  await page.click('[data-act=howto]'); await visible('howto'); await shot('como-jogar');
+  await page.click('#scr-howto [data-act=back]'); await visible('title');
   await page.click('[data-act=play]'); await visible('select');
   await page.click('.slot[data-id="thayna-azevedo"]'); await shot('selecao');
   await page.click('[data-act=confirm]');
   for (let phase = 1; phase <= 3; phase++) {
     await visible('intro'); await shot(`fase${phase}-apresentacao`);
+    if (phase === 1 && await page.isHidden('#btn-tips')) throw new Error('o botão de dicas devia aparecer na primeira fase');
     await page.click('[data-act=start]');
-    await page.waitForTimeout(phase === 1 ? 700 : 1800); await shot(`fase${phase}-corrida`);
     if (phase === 1) {
-      await page.click('#btn-pause'); await visible('pause'); await shot('pausa');
+      await page.waitForSelector('.tut-card:not([hidden])', { timeout: 3000 }); await shot('dica-largada');
+      await page.waitForFunction(() => globalThis.__corrida.tip === 'box', null, { timeout: 20000 }); await shot('dica-caixa');
+      await page.click('#btn-tut-skip');
+      await page.waitForSelector('.tut-card', { state: 'hidden', timeout: 2000 });
+      if (await page.evaluate(() => localStorage.getItem('corrida-atomika:tutorial')) !== 'done') throw new Error('pular as dicas devia ficar salvo');
+    }
+    await page.waitForTimeout(phase === 1 ? 300 : 1800); await shot(`fase${phase}-corrida`);
+    if (phase === 1) {
+      await page.click('#btn-pause'); await visible('pause');
+      await page.click('#btn-sound'); await page.click('#btn-sound'); await shot('pausa');
       await page.click('[data-act=resume]');
     }
+    if (phase === 2 && !(await page.isHidden('#btn-tips'))) throw new Error('as dicas só aparecem na primeira fase');
     await visible('results', 90000); await shot(`fase${phase}-resultado`);
     await page.click('[data-act=to-standings]'); await visible('standings'); await shot(`fase${phase}-classificacao`);
     await page.click('[data-act=next]');

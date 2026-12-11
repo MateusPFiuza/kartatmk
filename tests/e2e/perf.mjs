@@ -14,7 +14,7 @@ page.on('pageerror', (e) => errors.push(String(e)));
 const cdp = await ctx.newCDPSession(page);
 const results = [];
 try {
-  await page.goto('http://127.0.0.1:8125/?autopilot=1&seed=3');
+  await page.goto('http://127.0.0.1:8125/?autopilot=1&seed=3&tutorial=0');
   await page.waitForSelector('#scr-title:not([hidden])');
   await page.click('[data-act=play]');
   await page.click('[data-act=confirm]');

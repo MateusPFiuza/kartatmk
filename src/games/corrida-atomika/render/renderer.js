@@ -1,6 +1,6 @@
 // Canvas 2D renderer, 180x320 internal resolution. The road is drawn row by row into a Uint32 pixel buffer (pseudo-3D:
 // each row has its own lateral offset and scale), then sprites are drawn on top with drawImage. No per-frame allocation.
-import { bendAhead, halfAt, slopeAt, centerAt } from '../engine/track.js';
+import { bendAhead, halfAt, slopeAt } from '../engine/track.js';
 import { COUNTDOWN, RUNNING } from '../engine/race.js';
 import { drawText, textWidth } from './font.js';
 
@@ -37,7 +37,7 @@ export function createRenderer(canvas, assets) {
   const order = new Int16Array(MAX_SPRITES);
   const particles = Array.from({ length: MAX_PARTICLES }, () => ({ life: 0, d: 0, x: 0, vd: 0, vx: 0, h: 0, vh: 0, color: '#fff' }));
   const proj = { x: 0, y: 0, s: 0, ok: false };
-  let P = null, track = null, phase = null, bg = null, roadTile = null, dustTile = null, mini = null;
+  let P = null, track = null, phase = null, bg = null, roadTile = null, dustTile = null;
   let shake = 0;
 
   function setPhase(ph, tr) {
@@ -53,12 +53,6 @@ export function createRenderer(canvas, assets) {
     bg = assets.backgrounds?.[ph.id] || proceduralBackground(P, ph.id);
     roadTile = assets.tiles?.[`road_${ph.id}`] || null;
     dustTile = assets.tiles?.dust || null;
-    // minimap: centerline in world space, normalized into a 14x64 box
-    const n = 48; mini = new Float32Array(n * 2);
-    let minX = 1e9, maxX = -1e9;
-    for (let i = 0; i < n; i++) { const x = centerAt(tr, tr.length * i / (n - 1)); mini[i * 2] = x; if (x < minX) minX = x; if (x > maxX) maxX = x; }
-    const span = Math.max(1, maxX - minX);
-    for (let i = 0; i < n; i++) { mini[i * 2] = (mini[i * 2] - minX) / span; mini[i * 2 + 1] = i / (n - 1); }
     for (const p of particles) p.life = 0;
   }
 
@@ -233,44 +227,59 @@ export function createRenderer(canvas, assets) {
     }
   }
 
-  function drawHud(race, me, t) {
+  // ---------- HUD ----------
+  // Top band (0..HUD_H): big position on the left, time and a progress bar to the finish flag in the middle; the right end
+  // is left free for the HTML pause button. Everything else stays off the lower half, where the thumb and the kart are.
+  const HUD_H = 32;
+  const hudState = { lastPos: 0, posDir: 0, posT: 0, flashT: 0, flashColor: '#ff4040', marker: null, reduced: false };
+
+  function tri(x, y, up, color) {   // 5x3 arrow, drawn with rects (shape is the cue, not only the color)
+    ctx.fillStyle = color;
+    for (let r = 0; r < 3; r++) { const w = up ? 1 + r * 2 : 5 - r * 2; ctx.fillRect(x + (5 - w) / 2, y + r, w, 1); }
+  }
+
+  function drawHud(race, me, t, dt) {
     const pk = me;
-    // position
+    ctx.fillStyle = 'rgba(5,7,26,0.78)'; ctx.fillRect(0, 0, W, HUD_H);
+    ctx.fillStyle = '#000'; ctx.fillRect(0, HUD_H, W, 1);
+    // position (with an up/down arrow for 1.5 s after it changes)
     if (pk) {
+      if (hudState.lastPos && pk.pos !== hudState.lastPos && race.state === RUNNING && race.t > 2) { hudState.posDir = pk.pos < hudState.lastPos ? 1 : -1; hudState.posT = 1.5; }
+      hudState.lastPos = pk.pos;
+      if (hudState.posT > 0) hudState.posT -= dt;
+      const up = hudState.posT > 0 && hudState.posDir > 0, down = hudState.posT > 0 && hudState.posDir < 0;
+      const col = up ? '#7cff6b' : down ? '#ff8a8a' : pk.pos === 1 ? '#ffd23f' : '#ffffff';
       const posStr = String(pk.pos);
-      const col = pk.pos === 1 ? '#ffd23f' : '#ffffff';
-      drawText(ctx, posStr, 4, 4, 3, col);
-      const ox = 4 + textWidth(posStr, 3) + 2;
+      drawText(ctx, posStr, 4, 4, 4, col);
+      const ox = 4 + textWidth(posStr, 4) + 2;
       ctx.fillStyle = '#000'; ctx.fillRect(ox + 1, 5, 4, 4); ctx.fillRect(ox + 1, 10, 4, 1);   // "º" drawn as pixels
       ctx.fillStyle = col; ctx.fillRect(ox, 4, 4, 4); ctx.fillRect(ox, 9, 4, 1);
       ctx.fillStyle = '#000'; ctx.fillRect(ox + 1, 5, 2, 2);
-      drawText(ctx, `/${race.karts.length}`, ox + 6, 10, 2, '#c9d6ff');
+      drawText(ctx, `/${race.karts.length}`, ox, 15, 2, '#c9d6ff');
+      if (up) tri(ox + 6, 5, true, col); else if (down) tri(ox + 6, 5, false, col);
     }
-    // timer
+    // time
     const tt = Math.max(0, race.t);
     const mm = (tt / 60) | 0, ss = (tt % 60) | 0, cs = ((tt * 10) % 10) | 0;
     const time = `${mm}:${ss < 10 ? '0' : ''}${ss}.${cs}`;
-    drawText(ctx, time, W - textWidth(time, 1) - 26, 6, 1, '#ffffff');
-    // progress bar
-    const bx = 4, by = 22, bw = W - 32;
-    ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillRect(bx - 1, by - 1, bw + 2, 5);
-    ctx.fillStyle = '#ffffff'; ctx.fillRect(bx + bw - 1, by - 3, 2, 7);
+    const bx = 42, bw = W - bx - 36;
+    drawText(ctx, time, bx, 4, 2, '#ffffff');
+    // progress to the finish: track line, the other karts as small dots, the player as a big marker, flag at the end
+    const by = 22;
+    ctx.fillStyle = '#000'; ctx.fillRect(bx - 1, by - 1, bw + 2, 5);
+    ctx.fillStyle = '#3a4478'; ctx.fillRect(bx, by, bw, 3);
+    const pf = pk ? Math.max(0, Math.min(1, pk.d / track.length)) : 0;
+    ctx.fillStyle = '#ffd23f'; ctx.fillRect(bx, by, Math.round(pf * bw), 3);
     for (const k of race.karts) {
+      if (k.isPlayer) continue;
       const f = Math.max(0, Math.min(1, k.d / track.length));
-      ctx.fillStyle = k.isPlayer ? '#ffd23f' : (k.char.kartColor || '#aaa');
-      ctx.fillRect(Math.round(bx + f * (bw - 2)), by, k.isPlayer ? 3 : 2, 3);
+      ctx.fillStyle = '#ffffff'; ctx.fillRect(Math.round(bx + f * (bw - 1)), by + 1, 1, 1);
     }
-    // minimap
-    const mx = W - 20, my = 34, mw = 14, mh = 64;
-    ctx.fillStyle = 'rgba(0,0,0,0.45)'; ctx.fillRect(mx - 3, my - 3, mw + 6, mh + 6);
-    ctx.fillStyle = '#8fa0c8';
-    for (let i = 0; i < mini.length; i += 2) ctx.fillRect(Math.round(mx + mini[i] * mw), Math.round(my + mh - mini[i + 1] * mh), 1, 2);
-    for (const k of race.karts) {
-      const f = Math.max(0, Math.min(1, k.d / track.length));
-      const idx = Math.min(mini.length / 2 - 1, Math.round(f * (mini.length / 2 - 1)));
-      ctx.fillStyle = k.isPlayer ? '#ffd23f' : (k.char.kartColor || '#aaa');
-      const sz = k.isPlayer ? 3 : 2;
-      ctx.fillRect(Math.round(mx + mini[idx * 2] * mw) - 1, Math.round(my + mh - f * mh) - 1, sz, sz);
+    for (let i = 0; i < 4; i++) for (let j = 0; j < 3; j++) { ctx.fillStyle = (i + j) & 1 ? '#000' : '#fff'; ctx.fillRect(bx + bw + 1 + i * 1, by - 3 + j * 2, 1, 2); }
+    if (pk) {
+      const px = Math.round(bx + pf * (bw - 1));
+      ctx.fillStyle = '#000'; ctx.fillRect(px - 2, by - 4, 5, 11);
+      ctx.fillStyle = '#ffd23f'; ctx.fillRect(px - 1, by - 3, 3, 9);
     }
     // countdown / GO
     if (race.state === COUNTDOWN && race.countdown <= 3) {
@@ -283,7 +292,38 @@ export function createRenderer(canvas, assets) {
       const msg = pk.pos === 1 ? 'VITÓRIA!' : 'CHEGADA!';
       drawText(ctx, msg, (W - textWidth(msg, 3)) / 2, 120, 3, '#ffd23f', '#3a1400');
     }
-    if (pk && pk.offTrack && race.state === RUNNING && ((t * 4) | 0) & 1) drawText(ctx, 'FORA DA PISTA', (W - textWidth('FORA DA PISTA', 1)) / 2, 48, 1, '#ff9a9a');
+    // turbo: speed streaks on both edges
+    if (pk && pk.boostT > 0 && race.state === RUNNING && !hudState.reduced) {
+      ctx.fillStyle = 'rgba(255,255,255,0.75)';
+      for (let i = 0; i < 6; i++) {
+        const y = ((i * 53 + t * 420) % 260) + 50;
+        ctx.fillRect(3 + (i % 3) * 4, y, 1, 18); ctx.fillRect(W - 4 - (i % 3) * 4, (y + 90) % 260 + 50, 1, 18);
+      }
+    }
+    // off track: readable warning under the top band
+    if (pk && pk.offTrack && race.state === RUNNING && !pk.finished && (hudState.reduced || ((t * 3) | 0) & 1)) {
+      const msg = 'VOLTE PARA A PISTA';
+      const w = textWidth(msg, 1) * 2;
+      ctx.fillStyle = 'rgba(5,7,26,0.85)'; ctx.fillRect((W - w) / 2 - 3, HUD_H + 70, w + 6, 14);
+      drawText(ctx, msg, (W - w) / 2, HUD_H + 72, 2, '#ff9a9a');
+    }
+    // hit: red frame around the screen
+    if (hudState.flashT > 0) {
+      hudState.flashT -= dt;
+      ctx.fillStyle = hudState.flashColor;
+      ctx.fillRect(0, HUD_H + 1, 3, H); ctx.fillRect(W - 3, HUD_H + 1, 3, H); ctx.fillRect(0, H - 3, W, 3); ctx.fillRect(0, HUD_H + 1, W, 3);
+    }
+    // tutorial marker: bouncing arrow over a world point (item boxes)
+    const m = hudState.marker;
+    if (m) {
+      const p = project(m.d, m.x, pk.d, pk.x * 0.7);
+      if (p.ok && p.y > HORIZON + 4) {
+        const bob = hudState.reduced ? 0 : Math.round(Math.sin(t * 8) * 2);
+        const y = Math.round(p.y - 22 * p.s - 9 + bob), x = Math.round(p.x);
+        ctx.fillStyle = '#000'; ctx.fillRect(x - 4, y - 1, 9, 8);
+        tri(x - 2, y + 1, false, '#ffd23f'); ctx.fillStyle = '#ffd23f'; ctx.fillRect(x - 1, y - 5, 3, 6);
+      }
+    }
   }
 
   function draw(race, focus, t, dt, hud = true) {
@@ -292,12 +332,13 @@ export function createRenderer(canvas, assets) {
     drawBackground(camD);
     drawRoad(race, camD, camX);
     ctx.putImageData(img, 0, 0);
+    if (shake > 0 && hudState.reduced) shake = 0;
     if (shake > 0) { shake -= dt; ctx.save(); ctx.translate(Math.round((Math.random() - 0.5) * 4), Math.round((Math.random() - 0.5) * 3)); }
     drawDeco(camD, t);
     drawSprites(race, camD, camX, t);
     drawParticles(camD, camX, dt);
     if (shake > 0) ctx.restore();
-    if (hud) drawHud(race, race.playerIndex >= 0 ? race.karts[race.playerIndex] : focus, t);
+    if (hud) drawHud(race, race.playerIndex >= 0 ? race.karts[race.playerIndex] : focus, t, dt);
   }
 
   function drawDeco(camD, t) {
@@ -313,6 +354,12 @@ export function createRenderer(canvas, assets) {
     setPhase, draw, burst,
     shake: (s) => { shake = Math.max(shake, s); },
     project,
+    /** Red (or other) frame around the screen for a moment: feedback when the player is hit. */
+    flash: (color = '#ff4040', seconds = 0.35) => { hudState.flashColor = color; hudState.flashT = seconds; },
+    /** Tutorial arrow over a world point {d, x}; null hides it. */
+    setMarker: (m) => { hudState.marker = m; },
+    setReducedMotion: (on) => { hudState.reduced = !!on; },
+    resetHud: () => { hudState.lastPos = 0; hudState.posT = 0; hudState.flashT = 0; hudState.marker = null; },
   };
 }
 
