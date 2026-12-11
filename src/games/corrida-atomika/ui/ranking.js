@@ -27,6 +27,8 @@ function remoteConfig() {
   return c && c.supabaseUrl && c.supabaseAnonKey ? c : null;
 }
 export const remoteEnabled = () => !!remoteConfig();
+// a slow event network must not leave the ranking screen spinning: give up after a few seconds (the UI falls back to local)
+const timeout = (ms = 6000) => (typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(ms) : undefined);
 
 export async function saveRemote(entry) {
   const c = remoteConfig();
@@ -36,6 +38,7 @@ export async function saveRemote(entry) {
   const res = await fetch(`${c.supabaseUrl}/rest/v1/corrida_atomika_results`, {
     method: 'POST',
     headers: { apikey: c.supabaseAnonKey, Authorization: `Bearer ${token}`, 'Content-Type': 'application/json', Prefer: 'return=minimal' },
+    signal: timeout(),
     body: JSON.stringify({ display_name: entry.name, team: entry.team ?? null, character_id: entry.charId,
       total_points: entry.points, total_time_ms: Math.round(entry.time * 1000) }),
   });
@@ -46,7 +49,7 @@ export async function topRemote(n = 10) {
   const c = remoteConfig();
   if (!c) return null;
   const res = await fetch(`${c.supabaseUrl}/rest/v1/rpc/corrida_atomika_top10`, {
-    method: 'POST', headers: { apikey: c.supabaseAnonKey, 'Content-Type': 'application/json' }, body: '{}' });
+    method: 'POST', headers: { apikey: c.supabaseAnonKey, 'Content-Type': 'application/json' }, body: '{}', signal: timeout() });
   if (!res.ok) return null;
   return (await res.json()).slice(0, n).map((r) => ({ name: r.display_name, team: r.team, charId: r.character_id, points: r.total_points,
     time: r.total_time_ms / 1000, date: r.created_at }));

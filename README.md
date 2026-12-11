@@ -83,7 +83,12 @@ npm run balance   # relatório detalhado do equilíbrio
 ```
 
 Os testes de navegador usam Playwright (`npm i` instala; o Chromium vem com `npx playwright install chromium`).
-Parâmetros de teste na URL: `?autopilot=1` (o kart do jogador dirige sozinho), `?speed=8` (simulação mais rápida), `?seed=N`.
+Parâmetros de teste na URL: `?autopilot=1` (o kart do jogador dirige sozinho), `?speed=8` (simulação mais rápida), `?seed=N`,
+`?tutorial=0` (nunca mostra as dicas da primeira corrida) e `?tutorial=1` (sempre mostra).
+
+Dicas da primeira corrida: aparecem na pista na fase 1 (largada turbo, arrastar, caixas, botão do item). O jogador pode
+pular a qualquer momento; isso fica salvo em `localStorage` (`corrida-atomika:tutorial`). O botão "Como jogar" do título
+mostra o resumo e liga as dicas de novo.
 
 ## Ranking
 
