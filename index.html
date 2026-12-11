@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <meta name="theme-color" content="#0B1033">
+  <meta name="description" content="Corrida Atômika: mini game de kart do Geração Atômika 2026.">
+  <title>Corrida Atômika</title>
+  <link rel="icon" href="src/games/corrida-atomika/assets/icon.png">
+  <link rel="stylesheet" href="src/games/corrida-atomika/ui/style.css">
+</head>
+<body>
+  <main id="stage" aria-label="Corrida Atômika">
+    <canvas id="game" width="180" height="320" aria-hidden="true"></canvas>
+
+    <section class="screen" id="scr-loading" role="status"><p class="blink">Carregando…</p></section>
+
+    <section class="screen" id="scr-title" hidden>
+      <div class="logo"><span>Corrida</span><strong>Atômika</strong></div>
+      <p class="sub">Geração Atômika 2026</p>
+      <div class="stack bottom">
+        <p class="pill">Um dedo só: arraste para virar</p>
+        <button class="btn primary big" data-act="play">Jogar</button>
+        <div class="row">
+          <button class="btn" data-act="howto">Como jogar</button>
+          <button class="btn" data-act="ranking">Ranking</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="screen dim" id="scr-howto" hidden>
+      <h2>Como jogar</h2>
+      <ol class="howto">
+        <li><span class="ico drag" aria-hidden="true"><i>◀</i><b></b><i>▶</i></span><p><b>Arraste o dedo</b> para os lados para virar. O kart acelera sozinho.</p></li>
+        <li><span class="ico" aria-hidden="true" data-frame="box_0"></span><p><b>Passe nas caixas</b> para ganhar um item.</p></li>
+        <li><span class="ico btnico" aria-hidden="true" data-frame="item_comet"></span><p><b>Toque no botão amarelo</b> (ou dê um toque rápido na tela) para usar o item.</p></li>
+        <li><span class="ico go" aria-hidden="true">VAI!</span><p><b>Largada turbo:</b> toque na tela logo antes do VAI.</p></li>
+      </ol>
+      <p class="sub">Na primeira corrida, as dicas aparecem na pista.</p>
+      <div class="stack bottom">
+        <button class="btn primary big" data-act="play-tips">Jogar com dicas</button>
+        <button class="btn ghost" data-act="back">Voltar</button>
+      </div>
+    </section>
+
+    <section class="screen" id="scr-select" hidden>
+      <h2>Escolha o piloto</h2>
+      <div class="detail">
+        <div class="portrait big" id="sel-portrait"></div>
+        <div class="detail-text">
+          <h3 id="sel-name"></h3>
+          <dl class="stats" id="sel-stats"></dl>
+        </div>
+      </div>
+      <div class="grid" id="sel-grid" role="radiogroup" aria-label="Pilotos"></div>
+      <div class="row bottom">
+        <button class="btn ghost" data-act="back" aria-label="Voltar para o início">Voltar</button>
+        <button class="btn primary big grow" data-act="confirm">Correr</button>
+      </div>
+    </section>
+
+    <section class="screen card-screen" id="scr-intro" hidden>
+      <div class="card">
+        <p class="tag" id="intro-tag"></p>
+        <h2 id="intro-name"></h2>
+        <p class="diff" id="intro-diff"></p>
+        <p class="tip" id="intro-tip"></p>
+        <p class="tip start-tip"><b>Largada turbo:</b> toque na tela logo antes do VAI!</p>
+        <button class="btn toggle" id="btn-tips" type="button" aria-pressed="true" hidden>Dicas na pista: ligadas</button>
+        <button class="btn primary big" data-act="start">Começar</button>
+      </div>
+    </section>
+
+    <div id="hud" hidden>
+      <button class="icon-btn" id="btn-pause" aria-label="Pausar"><span aria-hidden="true">II</span></button>
+      <button id="btn-item" class="empty" aria-label="Sem item"><canvas id="item-icon" width="16" height="16"></canvas><span id="item-name">sem item</span></button>
+      <p id="toast" aria-live="polite"></p>
+      <div id="tut" hidden>
+        <div class="tut-card">
+          <p id="tut-text" aria-live="polite"></p>
+          <button class="btn ghost" id="btn-tut-skip" type="button" aria-label="Pular as dicas">Pular</button>
+        </div>
+        <div id="tut-finger" aria-hidden="true" hidden><i class="ar l">◀</i><b></b><i class="ar r">▶</i></div>
+        <div id="tut-arrow" aria-hidden="true" hidden>▼</div>
+      </div>
+    </div>
+
+    <section class="screen dim" id="scr-pause" hidden>
+      <h2>Pausa</h2>
+      <div class="stack mid">
+        <button class="btn primary big" data-act="resume">Continuar</button>
+        <button class="btn" id="btn-sound" type="button" aria-pressed="true">Som: ligado</button>
+        <button class="btn" data-act="restart">Reiniciar fase</button>
+        <button class="btn ghost" data-act="quit">Sair para o início</button>
+      </div>
+    </section>
+
+    <section class="screen dim" id="scr-results" hidden>
+      <h2 id="res-title">Resultado</h2>
+      <p class="sub" id="res-sub"></p>
+      <ol class="table" id="res-table"></ol>
+      <div class="stack bottom"><button class="btn primary big" data-act="to-standings">Continuar</button></div>
+    </section>
+
+    <section class="screen dim" id="scr-standings" hidden>
+      <h2>Classificação geral</h2>
+      <p class="sub" id="std-sub"></p>
+      <ol class="table" id="std-table"></ol>
+      <div class="stack bottom">
+        <button class="btn primary big" data-act="next" id="btn-next">Próxima fase</button>
+        <button class="btn ghost" data-act="restart-all">Recomeçar do zero</button>
+      </div>
+    </section>
+
+    <section class="screen podium" id="scr-podium" hidden>
+      <p id="pod-band" hidden></p>
+      <div class="stack bottom" id="pod-actions" hidden>
+        <div class="row">
+          <button class="btn" data-act="to-final-standings">Classificação</button>
+          <button class="btn" data-act="ranking" id="btn-pod-ranking">Ranking</button>
+        </div>
+        <button class="btn primary big" data-act="again">Jogar de novo</button>
+      </div>
+    </section>
+
+    <section class="screen dim" id="scr-ranking" hidden>
+      <h2>Ranking</h2>
+      <p class="sub">Os 10 melhores</p>
+      <form id="rank-form" hidden>
+        <p class="mine" id="rank-mine"></p>
+        <label for="rank-name">Seu nome no ranking (opcional)</label>
+        <div class="row">
+          <input id="rank-name" maxlength="16" autocomplete="nickname" autocapitalize="words" enterkeyhint="done" spellcheck="false" placeholder="Seu apelido">
+          <button class="btn primary" type="submit">Salvar</button>
+        </div>
+      </form>
+      <p class="status" id="rank-note" role="status"></p>
+      <ol class="table" id="rank-table"></ol>
+      <div class="stack bottom"><button class="btn primary big" data-act="close-ranking">Voltar</button></div>
+    </section>
+
+    <button id="btn-mute" class="icon-btn" aria-label="Desligar som" aria-pressed="false"><span aria-hidden="true">♪</span></button>
+  </main>
+
+  <div id="rotate" role="alert"><p>Gire o celular para ficar em pé.<br>O jogo é na vertical.</p></div>
+  <noscript>Ative o JavaScript para jogar.</noscript>
+  <script type="module" src="src/games/corrida-atomika/ui/main.js"></script>
+</body>
+</html>

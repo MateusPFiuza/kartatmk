@@ -1,0 +1,870 @@
+{
+"frames": {
+"asteroid_0": {
+"h": 18,
+"w": 18,
+"x": 171,
+"y": 461
+},
+"asteroid_1": {
+"h": 18,
+"w": 18,
+"x": 190,
+"y": 461
+},
+"asteroid_2": {
+"h": 18,
+"w": 18,
+"x": 209,
+"y": 461
+},
+"asteroid_3": {
+"h": 18,
+"w": 18,
+"x": 228,
+"y": 461
+},
+"box_0": {
+"h": 20,
+"w": 20,
+"x": 87,
+"y": 461
+},
+"box_1": {
+"h": 20,
+"w": 20,
+"x": 108,
+"y": 461
+},
+"box_2": {
+"h": 20,
+"w": 20,
+"x": 129,
+"y": 461
+},
+"box_3": {
+"h": 20,
+"w": 20,
+"x": 150,
+"y": 461
+},
+"comet_0": {
+"h": 16,
+"w": 12,
+"x": 247,
+"y": 461
+},
+"comet_1": {
+"h": 16,
+"w": 12,
+"x": 260,
+"y": 461
+},
+"crown": {
+"h": 12,
+"w": 16,
+"x": 69,
+"y": 494
+},
+"deco_asteroides_0": {
+"h": 36,
+"w": 36,
+"x": 463,
+"y": 260
+},
+"deco_asteroides_1": {
+"h": 14,
+"w": 14,
+"x": 460,
+"y": 461
+},
+"deco_nebulosa_0": {
+"h": 40,
+"w": 72,
+"x": 390,
+"y": 260
+},
+"deco_nebulosa_1": {
+"h": 16,
+"w": 16,
+"x": 273,
+"y": 461
+},
+"deco_orbita_0": {
+"h": 32,
+"w": 46,
+"x": 37,
+"y": 325
+},
+"deco_orbita_1": {
+"h": 12,
+"w": 24,
+"x": 86,
+"y": 494
+},
+"flame_0": {
+"h": 10,
+"w": 12,
+"x": 111,
+"y": 494
+},
+"flame_1": {
+"h": 10,
+"w": 12,
+"x": 124,
+"y": 494
+},
+"hint-finger": {
+"h": 22,
+"w": 24,
+"x": 62,
+"y": 461
+},
+"hole_0": {
+"h": 13,
+"w": 22,
+"x": 475,
+"y": 461
+},
+"hole_1": {
+"h": 13,
+"w": 22,
+"x": 0,
+"y": 494
+},
+"hole_2": {
+"h": 13,
+"w": 22,
+"x": 23,
+"y": 494
+},
+"hole_3": {
+"h": 13,
+"w": 22,
+"x": 46,
+"y": 494
+},
+"item_blackhole": {
+"h": 16,
+"w": 16,
+"x": 290,
+"y": 461
+},
+"item_comet": {
+"h": 16,
+"w": 16,
+"x": 307,
+"y": 461
+},
+"item_pulse": {
+"h": 16,
+"w": 16,
+"x": 324,
+"y": 461
+},
+"item_shield": {
+"h": 16,
+"w": 16,
+"x": 341,
+"y": 461
+},
+"item_turbo": {
+"h": 16,
+"w": 16,
+"x": 358,
+"y": 461
+},
+"kart_charles-vieira_c": {
+"h": 32,
+"w": 30,
+"x": 84,
+"y": 325
+},
+"kart_charles-vieira_l": {
+"h": 32,
+"w": 30,
+"x": 115,
+"y": 325
+},
+"kart_charles-vieira_r": {
+"h": 32,
+"w": 30,
+"x": 146,
+"y": 325
+},
+"kart_charles-vieira_spin0": {
+"h": 32,
+"w": 30,
+"x": 177,
+"y": 325
+},
+"kart_charles-vieira_spin1": {
+"h": 32,
+"w": 30,
+"x": 208,
+"y": 325
+},
+"kart_charles-vieira_spin2": {
+"h": 32,
+"w": 30,
+"x": 239,
+"y": 325
+},
+"kart_charles-vieira_spin3": {
+"h": 32,
+"w": 30,
+"x": 270,
+"y": 325
+},
+"kart_emerson-almeida_c": {
+"h": 32,
+"w": 30,
+"x": 301,
+"y": 325
+},
+"kart_emerson-almeida_l": {
+"h": 32,
+"w": 30,
+"x": 332,
+"y": 325
+},
+"kart_emerson-almeida_r": {
+"h": 32,
+"w": 30,
+"x": 363,
+"y": 325
+},
+"kart_emerson-almeida_spin0": {
+"h": 32,
+"w": 30,
+"x": 394,
+"y": 325
+},
+"kart_emerson-almeida_spin1": {
+"h": 32,
+"w": 30,
+"x": 425,
+"y": 325
+},
+"kart_emerson-almeida_spin2": {
+"h": 32,
+"w": 30,
+"x": 456,
+"y": 325
+},
+"kart_emerson-almeida_spin3": {
+"h": 32,
+"w": 30,
+"x": 0,
+"y": 362
+},
+"kart_guilherme-martins_c": {
+"h": 32,
+"w": 30,
+"x": 31,
+"y": 362
+},
+"kart_guilherme-martins_l": {
+"h": 32,
+"w": 30,
+"x": 62,
+"y": 362
+},
+"kart_guilherme-martins_r": {
+"h": 32,
+"w": 30,
+"x": 93,
+"y": 362
+},
+"kart_guilherme-martins_spin0": {
+"h": 32,
+"w": 30,
+"x": 124,
+"y": 362
+},
+"kart_guilherme-martins_spin1": {
+"h": 32,
+"w": 30,
+"x": 155,
+"y": 362
+},
+"kart_guilherme-martins_spin2": {
+"h": 32,
+"w": 30,
+"x": 186,
+"y": 362
+},
+"kart_guilherme-martins_spin3": {
+"h": 32,
+"w": 30,
+"x": 217,
+"y": 362
+},
+"kart_joao-claudio-rufino_c": {
+"h": 32,
+"w": 30,
+"x": 248,
+"y": 362
+},
+"kart_joao-claudio-rufino_l": {
+"h": 32,
+"w": 30,
+"x": 279,
+"y": 362
+},
+"kart_joao-claudio-rufino_r": {
+"h": 32,
+"w": 30,
+"x": 310,
+"y": 362
+},
+"kart_joao-claudio-rufino_spin0": {
+"h": 32,
+"w": 30,
+"x": 341,
+"y": 362
+},
+"kart_joao-claudio-rufino_spin1": {
+"h": 32,
+"w": 30,
+"x": 372,
+"y": 362
+},
+"kart_joao-claudio-rufino_spin2": {
+"h": 32,
+"w": 30,
+"x": 403,
+"y": 362
+},
+"kart_joao-claudio-rufino_spin3": {
+"h": 32,
+"w": 30,
+"x": 434,
+"y": 362
+},
+"kart_santa-faustina_c": {
+"h": 32,
+"w": 30,
+"x": 465,
+"y": 362
+},
+"kart_santa-faustina_l": {
+"h": 32,
+"w": 30,
+"x": 0,
+"y": 395
+},
+"kart_santa-faustina_r": {
+"h": 32,
+"w": 30,
+"x": 31,
+"y": 395
+},
+"kart_santa-faustina_spin0": {
+"h": 32,
+"w": 30,
+"x": 62,
+"y": 395
+},
+"kart_santa-faustina_spin1": {
+"h": 32,
+"w": 30,
+"x": 93,
+"y": 395
+},
+"kart_santa-faustina_spin2": {
+"h": 32,
+"w": 30,
+"x": 124,
+"y": 395
+},
+"kart_santa-faustina_spin3": {
+"h": 32,
+"w": 30,
+"x": 155,
+"y": 395
+},
+"kart_santa-teresa-de-calcuta_c": {
+"h": 32,
+"w": 30,
+"x": 186,
+"y": 395
+},
+"kart_santa-teresa-de-calcuta_l": {
+"h": 32,
+"w": 30,
+"x": 217,
+"y": 395
+},
+"kart_santa-teresa-de-calcuta_r": {
+"h": 32,
+"w": 30,
+"x": 248,
+"y": 395
+},
+"kart_santa-teresa-de-calcuta_spin0": {
+"h": 32,
+"w": 30,
+"x": 279,
+"y": 395
+},
+"kart_santa-teresa-de-calcuta_spin1": {
+"h": 32,
+"w": 30,
+"x": 310,
+"y": 395
+},
+"kart_santa-teresa-de-calcuta_spin2": {
+"h": 32,
+"w": 30,
+"x": 341,
+"y": 395
+},
+"kart_santa-teresa-de-calcuta_spin3": {
+"h": 32,
+"w": 30,
+"x": 372,
+"y": 395
+},
+"kart_sao-francisco-de-assis_c": {
+"h": 32,
+"w": 30,
+"x": 403,
+"y": 395
+},
+"kart_sao-francisco-de-assis_l": {
+"h": 32,
+"w": 30,
+"x": 434,
+"y": 395
+},
+"kart_sao-francisco-de-assis_r": {
+"h": 32,
+"w": 30,
+"x": 465,
+"y": 395
+},
+"kart_sao-francisco-de-assis_spin0": {
+"h": 32,
+"w": 30,
+"x": 0,
+"y": 428
+},
+"kart_sao-francisco-de-assis_spin1": {
+"h": 32,
+"w": 30,
+"x": 31,
+"y": 428
+},
+"kart_sao-francisco-de-assis_spin2": {
+"h": 32,
+"w": 30,
+"x": 62,
+"y": 428
+},
+"kart_sao-francisco-de-assis_spin3": {
+"h": 32,
+"w": 30,
+"x": 93,
+"y": 428
+},
+"kart_sao-joao-paulo-ii_c": {
+"h": 32,
+"w": 30,
+"x": 124,
+"y": 428
+},
+"kart_sao-joao-paulo-ii_l": {
+"h": 32,
+"w": 30,
+"x": 155,
+"y": 428
+},
+"kart_sao-joao-paulo-ii_r": {
+"h": 32,
+"w": 30,
+"x": 186,
+"y": 428
+},
+"kart_sao-joao-paulo-ii_spin0": {
+"h": 32,
+"w": 30,
+"x": 217,
+"y": 428
+},
+"kart_sao-joao-paulo-ii_spin1": {
+"h": 32,
+"w": 30,
+"x": 248,
+"y": 428
+},
+"kart_sao-joao-paulo-ii_spin2": {
+"h": 32,
+"w": 30,
+"x": 279,
+"y": 428
+},
+"kart_sao-joao-paulo-ii_spin3": {
+"h": 32,
+"w": 30,
+"x": 310,
+"y": 428
+},
+"kart_thayna-azevedo_c": {
+"h": 32,
+"w": 30,
+"x": 341,
+"y": 428
+},
+"kart_thayna-azevedo_l": {
+"h": 32,
+"w": 30,
+"x": 372,
+"y": 428
+},
+"kart_thayna-azevedo_r": {
+"h": 32,
+"w": 30,
+"x": 403,
+"y": 428
+},
+"kart_thayna-azevedo_spin0": {
+"h": 32,
+"w": 30,
+"x": 434,
+"y": 428
+},
+"kart_thayna-azevedo_spin1": {
+"h": 32,
+"w": 30,
+"x": 465,
+"y": 428
+},
+"kart_thayna-azevedo_spin2": {
+"h": 32,
+"w": 30,
+"x": 0,
+"y": 461
+},
+"kart_thayna-azevedo_spin3": {
+"h": 32,
+"w": 30,
+"x": 31,
+"y": 461
+},
+"podium_charles-vieira_0": {
+"h": 64,
+"w": 48,
+"x": 0,
+"y": 0
+},
+"podium_charles-vieira_1": {
+"h": 64,
+"w": 48,
+"x": 49,
+"y": 0
+},
+"podium_charles-vieira_2": {
+"h": 64,
+"w": 48,
+"x": 98,
+"y": 0
+},
+"podium_charles-vieira_3": {
+"h": 64,
+"w": 48,
+"x": 147,
+"y": 0
+},
+"podium_emerson-almeida_0": {
+"h": 64,
+"w": 48,
+"x": 196,
+"y": 0
+},
+"podium_emerson-almeida_1": {
+"h": 64,
+"w": 48,
+"x": 245,
+"y": 0
+},
+"podium_emerson-almeida_2": {
+"h": 64,
+"w": 48,
+"x": 294,
+"y": 0
+},
+"podium_emerson-almeida_3": {
+"h": 64,
+"w": 48,
+"x": 343,
+"y": 0
+},
+"podium_guilherme-martins_0": {
+"h": 64,
+"w": 48,
+"x": 392,
+"y": 0
+},
+"podium_guilherme-martins_1": {
+"h": 64,
+"w": 48,
+"x": 441,
+"y": 0
+},
+"podium_guilherme-martins_2": {
+"h": 64,
+"w": 48,
+"x": 0,
+"y": 65
+},
+"podium_guilherme-martins_3": {
+"h": 64,
+"w": 48,
+"x": 49,
+"y": 65
+},
+"podium_joao-claudio-rufino_0": {
+"h": 64,
+"w": 48,
+"x": 98,
+"y": 65
+},
+"podium_joao-claudio-rufino_1": {
+"h": 64,
+"w": 48,
+"x": 147,
+"y": 65
+},
+"podium_joao-claudio-rufino_2": {
+"h": 64,
+"w": 48,
+"x": 196,
+"y": 65
+},
+"podium_joao-claudio-rufino_3": {
+"h": 64,
+"w": 48,
+"x": 245,
+"y": 65
+},
+"podium_santa-faustina_0": {
+"h": 64,
+"w": 48,
+"x": 294,
+"y": 65
+},
+"podium_santa-faustina_1": {
+"h": 64,
+"w": 48,
+"x": 343,
+"y": 65
+},
+"podium_santa-faustina_2": {
+"h": 64,
+"w": 48,
+"x": 392,
+"y": 65
+},
+"podium_santa-faustina_3": {
+"h": 64,
+"w": 48,
+"x": 441,
+"y": 65
+},
+"podium_santa-teresa-de-calcuta_0": {
+"h": 64,
+"w": 48,
+"x": 0,
+"y": 130
+},
+"podium_santa-teresa-de-calcuta_1": {
+"h": 64,
+"w": 48,
+"x": 49,
+"y": 130
+},
+"podium_santa-teresa-de-calcuta_2": {
+"h": 64,
+"w": 48,
+"x": 98,
+"y": 130
+},
+"podium_santa-teresa-de-calcuta_3": {
+"h": 64,
+"w": 48,
+"x": 147,
+"y": 130
+},
+"podium_sao-francisco-de-assis_0": {
+"h": 64,
+"w": 48,
+"x": 196,
+"y": 130
+},
+"podium_sao-francisco-de-assis_1": {
+"h": 64,
+"w": 48,
+"x": 245,
+"y": 130
+},
+"podium_sao-francisco-de-assis_2": {
+"h": 64,
+"w": 48,
+"x": 294,
+"y": 130
+},
+"podium_sao-francisco-de-assis_3": {
+"h": 64,
+"w": 48,
+"x": 343,
+"y": 130
+},
+"podium_sao-joao-paulo-ii_0": {
+"h": 64,
+"w": 48,
+"x": 392,
+"y": 130
+},
+"podium_sao-joao-paulo-ii_1": {
+"h": 64,
+"w": 48,
+"x": 441,
+"y": 130
+},
+"podium_sao-joao-paulo-ii_2": {
+"h": 64,
+"w": 48,
+"x": 0,
+"y": 195
+},
+"podium_sao-joao-paulo-ii_3": {
+"h": 64,
+"w": 48,
+"x": 49,
+"y": 195
+},
+"podium_thayna-azevedo_0": {
+"h": 64,
+"w": 48,
+"x": 98,
+"y": 195
+},
+"podium_thayna-azevedo_1": {
+"h": 64,
+"w": 48,
+"x": 147,
+"y": 195
+},
+"podium_thayna-azevedo_2": {
+"h": 64,
+"w": 48,
+"x": 196,
+"y": 195
+},
+"podium_thayna-azevedo_3": {
+"h": 64,
+"w": 48,
+"x": 245,
+"y": 195
+},
+"portrait_charles-vieira": {
+"h": 64,
+"w": 64,
+"x": 294,
+"y": 195
+},
+"portrait_emerson-almeida": {
+"h": 64,
+"w": 64,
+"x": 359,
+"y": 195
+},
+"portrait_guilherme-martins": {
+"h": 64,
+"w": 64,
+"x": 424,
+"y": 195
+},
+"portrait_joao-claudio-rufino": {
+"h": 64,
+"w": 64,
+"x": 0,
+"y": 260
+},
+"portrait_santa-faustina": {
+"h": 64,
+"w": 64,
+"x": 65,
+"y": 260
+},
+"portrait_santa-teresa-de-calcuta": {
+"h": 64,
+"w": 64,
+"x": 130,
+"y": 260
+},
+"portrait_sao-francisco-de-assis": {
+"h": 64,
+"w": 64,
+"x": 195,
+"y": 260
+},
+"portrait_sao-joao-paulo-ii": {
+"h": 64,
+"w": 64,
+"x": 260,
+"y": 260
+},
+"portrait_thayna-azevedo": {
+"h": 64,
+"w": 64,
+"x": 325,
+"y": 260
+},
+"shield": {
+"h": 36,
+"w": 36,
+"x": 0,
+"y": 325
+},
+"tile_dust": {
+"h": 16,
+"w": 16,
+"x": 375,
+"y": 461
+},
+"tile_road_asteroides": {
+"h": 16,
+"w": 16,
+"x": 392,
+"y": 461
+},
+"tile_road_nebulosa": {
+"h": 16,
+"w": 16,
+"x": 409,
+"y": 461
+},
+"tile_road_orbita": {
+"h": 16,
+"w": 16,
+"x": 426,
+"y": 461
+},
+"trophy": {
+"h": 16,
+"w": 16,
+"x": 443,
+"y": 461
+}
+},
+"meta": {
+"generator": "tools/generate_assets.py",
+"image": "atlas.png",
+"size": [
+512,
+508
+]
+}
+}

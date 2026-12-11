@@ -1,0 +1,5 @@
+{
+  "_comment": "Pontos por posição final (índice 0 = 1º lugar). Desempate da classificação geral pelo menor tempo total.",
+  "byPosition": [10, 8, 6, 4, 3, 2, 1, 0],
+  "tiebreak": "totalTime"
+}

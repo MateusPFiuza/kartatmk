@@ -1,0 +1,8 @@
+node_modules/
+tests/e2e/output/
+*.log
+.env
+.env.*
+config.local.js
+.claude/worktrees/
+__pycache__/
