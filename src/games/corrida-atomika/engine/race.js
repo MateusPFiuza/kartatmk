@@ -23,7 +23,7 @@ export function createRace({ phase, track, roster, playerIndex = -1, physics, cp
       v: 0, steer: 0, latV: 0, bumpV: 0,
       item: null, boostT: 0, shieldT: 0, stunT: 0, pulseT: 0, invulnT: 0, spin: 0,
       offTrack: false, inDust: false, finished: false, finishTime: 0, pos: i + 1,
-      startTapped: false,
+      startTapped: false, startTries: 0,
       ai: { lane: 0, laneT: 0, steer: 0, itemT: 0, rubber: 1 },
     };
   });
@@ -36,10 +36,15 @@ export function createRace({ phase, track, roster, playerIndex = -1, physics, cp
     playerAutoItem: false,   // accessibility option: the game uses the player's item at a sensible moment
     order: new Int8Array(karts.length),
     state: COUNTDOWN, countdown: startDelay, t: 0, finishedCount: 0,
+    playerPos: playerIndex >= 0 ? playerIndex + 1 : 0,   // last known player position (for 'posgain' / 'poslost')
     timeLimit: track.length / physics.baseSpeed * 3 + 30,
   };
 }
 
+/**
+ * Events for sound, effects and HUD (read race.events[0..eventCount), then set eventCount = 0). Besides the older ones:
+ * 'boostend' (k) when a boost runs out; 'posgain' / 'poslost' (k = player, d = new position, x = old position).
+ */
 export function emit(race, type, k, d = 0, x = 0) {
   if (race.eventCount >= MAX_EVENTS) return;
   const e = race.events[race.eventCount++];
@@ -47,22 +52,23 @@ export function emit(race, type, k, d = 0, x = 0) {
 }
 
 /**
- * Player tap around GO: the first tap counts. A tap in the last startWindowSeconds of the countdown, or up to
- * startLateSeconds after GO, earns the start boost. An earlier tap just spends the chance (no penalty).
+ * Player tap around GO. A tap in the last startWindowSeconds of the countdown, or up to startLateSeconds after GO,
+ * earns the start boost. A tap outside the window spends one of startTries chances (no other penalty), so a
+ * beginner who taps too early still gets another go, but tapping nonstop does not work.
  */
 export function tapStart(race, k) {
   const kart = race.karts[k];
   if (!kart || kart.startTapped || race.state === DONE) return false;
   const P = race.physics;
+  const miss = () => { if (++kart.startTries >= num(P.startTries, 1)) kart.startTapped = true; return false; };
   if (race.state === RUNNING) {
+    if (race.t > num(P.startLateSeconds, 0)) { kart.startTapped = true; return false; }
     kart.startTapped = true;
-    if (race.t > num(P.startLateSeconds, 0)) return false;
     giveStartBoost(race, kart);
     return true;
   }
-  kart.startTapped = true;
-  if (race.countdown <= P.startWindowSeconds) { kart.boostT = -1; return true; } // marker: applied at GO
-  return false;
+  if (race.countdown <= P.startWindowSeconds) { kart.startTapped = true; kart.boostT = -1; return true; } // applied at GO
+  return miss();
 }
 
 function giveStartBoost(race, k) {
@@ -108,6 +114,10 @@ export function stepRace(race, dt, input) {
   updateProjectiles(race, dt);
   updateTraps(race, dt);
   rankKarts(karts, race.order);
+  if (race.playerIndex >= 0) {
+    const pos = karts[race.playerIndex].pos;
+    if (pos !== race.playerPos) { emit(race, pos > race.playerPos ? 'poslost' : 'posgain', race.playerIndex, pos, race.playerPos); race.playerPos = pos; }
+  }
   updateRubberBand(race);
   if (race.finishedCount >= karts.length) { race.state = DONE; emit(race, 'done', -1); }
   else if (race.t > race.timeLimit) finishByEstimate(race);
@@ -123,7 +133,11 @@ function moveKart(race, k, dt) {
   const P = race.physics, tr = race.track, st = k.st;
   let maxV = st.maxSpeed;
   if (k.finished) maxV *= 0.55;
-  if (k.boostT > 0) { maxV *= 1 + race.itemsCfg.items.turbo.speedBonus; k.boostT -= dt; }
+  if (k.boostT > 0) {
+    maxV *= 1 + race.itemsCfg.items.turbo.speedBonus;
+    k.boostT -= dt;
+    if (k.boostT <= 0) emit(race, 'boostend', k.i);   // turbo, pad or start boost ran out
+  }
   if (k.pulseT > 0) { maxV *= 1 - race.itemsCfg.items.pulse.speedPenalty; k.pulseT -= dt; }
   if (k.shieldT > 0) { k.shieldT -= dt; if (k.shieldT <= 0) emit(race, 'shieldoff', k.i); }
   if (k.invulnT > 0) k.invulnT -= dt;

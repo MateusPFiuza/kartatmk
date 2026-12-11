@@ -179,6 +179,36 @@ function onCurve(x, setup) {
   return { r, me, gained: me.d - d0 };
 }
 
+test('start boost: an early tap leaves one more chance, but tapping nonstop does not work', () => {
+  assert.equal(data.phases.physics.startTries, 2);
+  const r = makeRace(); r.countdown = 1.5;
+  assert.equal(tapStart(r, 7), false, 'too early');
+  r.countdown = 0.3;
+  assert.equal(tapStart(r, 7), true, 'second tap in the window still wins');
+  const spam = makeRace(); spam.countdown = 1.5;
+  tapStart(spam, 7); spam.countdown = 1.0; tapStart(spam, 7);
+  spam.countdown = 0.3;
+  assert.equal(tapStart(spam, 7), false, 'two misses spend the chances');
+});
+
+test('events: boost end, position gained and lost', () => {
+  const r = makeRace(); run(r, 3);
+  const me = r.karts[7];
+  const seen = (type) => { for (let e = 0; e < r.eventCount; e++) if (r.events[e].type === type && r.events[e].k === 7) return r.events[e]; return null; };
+  me.item = 'turbo'; useItem(r, me);
+  let end = null;
+  for (let i = 0; i < 200 && !end; i++) { r.eventCount = 0; stepRace(r, DT, { steer: 0, useItem: false }); end = seen('boostend'); }
+  assert.ok(end, 'boostend');
+  for (const k of r.karts) if (k !== me) k.d = me.d - 500;
+  r.eventCount = 0; stepRace(r, DT, { steer: 0, useItem: false });
+  const gain = seen('posgain');
+  assert.ok(gain && gain.d === 1);
+  r.karts[0].d = me.d + 300;
+  r.eventCount = 0; stepRace(r, DT, { steer: 0, useItem: false });
+  const lost = seen('poslost');
+  assert.ok(lost && lost.d === 2 && lost.x === 1);
+});
+
 test('turbo is felt even in a curve (raises the grip limit a little)', () => {
   const plain = onCurve(0), boosted = onCurve(0, (r, me) => { me.item = 'turbo'; useItem(r, me); });
   assert.ok(boosted.me.v > plain.me.v * 1.1, `${boosted.me.v} vs ${plain.me.v}`);

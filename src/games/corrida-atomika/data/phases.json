@@ -13,6 +13,7 @@
   "startBoostSeconds": 1.1,
   "startWindowSeconds": 0.45,
   "startLateSeconds": 0.15,
+  "startTries": 2,
   "boostPadSeconds": 0.9,
   "rubberBandMax": 0.08,
   "rubberBandRange": 600,
