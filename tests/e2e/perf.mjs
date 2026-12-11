@@ -5,7 +5,8 @@ import { serve } from '../../tools/serve.mjs';
 import { playwright } from './pw.mjs';
 
 const { chromium, devices } = await playwright();
-const server = await serve(8125);
+const PORT = Number(process.env.E2E_PORT) || 8125;
+const server = await serve(PORT);
 const browser = await chromium.launch();
 const ctx = await browser.newContext({ ...devices['Pixel 5'] });
 const page = await ctx.newPage();
@@ -14,7 +15,7 @@ page.on('pageerror', (e) => errors.push(String(e)));
 const cdp = await ctx.newCDPSession(page);
 const results = [];
 try {
-  await page.goto('http://127.0.0.1:8125/?autopilot=1&seed=3');
+  await page.goto(`http://127.0.0.1:${PORT}/?autopilot=1&seed=3`);
   await page.waitForSelector('#scr-title:not([hidden])');
   await page.click('[data-act=play]');
   await page.click('[data-act=confirm]');

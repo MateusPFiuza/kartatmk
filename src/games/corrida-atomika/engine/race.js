@@ -4,11 +4,14 @@ import { deriveStats } from './stats.js';
 import { curvAt, halfAt } from './track.js';
 import { rankKarts } from './scoring.js';
 import { rollItem } from './items.js';
-import { aiControl, aiUseItem } from './ai.js';
+import { aiControl, aiUseItem, AUTO_ITEM_SKILL } from './ai.js';
 
 export const COUNTDOWN = 0, RUNNING = 1, DONE = 2;
 export const MAX_PROJECTILES = 16, MAX_TRAPS = 16, MAX_EVENTS = 64;
 const KART_LEN = 12, KART_WIDTH = 14;
+const ITEM_ORDER = ['turbo', 'shield', 'comet', 'blackhole', 'pulse'];
+// optional physics knobs (phases.json "physics"); these defaults keep older data files working
+const num = (v, def) => (typeof v === 'number' ? v : def);
 
 export function createRace({ phase, track, roster, playerIndex = -1, physics, cpuSkill, itemsCfg, rng, startDelay = 3 }) {
   const karts = roster.map((ch, i) => {
@@ -20,7 +23,7 @@ export function createRace({ phase, track, roster, playerIndex = -1, physics, cp
       v: 0, steer: 0, latV: 0, bumpV: 0,
       item: null, boostT: 0, shieldT: 0, stunT: 0, pulseT: 0, invulnT: 0, spin: 0,
       offTrack: false, inDust: false, finished: false, finishTime: 0, pos: i + 1,
-      startTapped: false,
+      startTapped: false, startTries: 0,
       ai: { lane: 0, laneT: 0, steer: 0, itemT: 0, rubber: 1 },
     };
   });
@@ -30,25 +33,48 @@ export function createRace({ phase, track, roster, playerIndex = -1, physics, cp
   return {
     phase, track, physics, skill: cpuSkill, itemsCfg, rng, karts, playerIndex,
     projectiles, traps, events, eventCount: 0,
+    playerAutoItem: false,   // accessibility option: the game uses the player's item at a sensible moment
     order: new Int8Array(karts.length),
     state: COUNTDOWN, countdown: startDelay, t: 0, finishedCount: 0,
+    playerPos: playerIndex >= 0 ? playerIndex + 1 : 0,   // last known player position (for 'posgain' / 'poslost')
     timeLimit: track.length / physics.baseSpeed * 3 + 30,
   };
 }
 
+/**
+ * Events for sound, effects and HUD (read race.events[0..eventCount), then set eventCount = 0). Besides the older ones:
+ * 'boostend' (k) when a boost runs out; 'posgain' / 'poslost' (k = player, d = new position, x = old position).
+ */
 export function emit(race, type, k, d = 0, x = 0) {
   if (race.eventCount >= MAX_EVENTS) return;
   const e = race.events[race.eventCount++];
   e.type = type; e.k = k; e.d = d; e.x = x;
 }
 
-/** Player tap during countdown: perfect timing (just before GO) earns a start boost. */
+/**
+ * Player tap around GO. A tap in the last startWindowSeconds of the countdown, or up to startLateSeconds after GO,
+ * earns the start boost. A tap outside the window spends one of startTries chances (no other penalty), so a
+ * beginner who taps too early still gets another go, but tapping nonstop does not work.
+ */
 export function tapStart(race, k) {
   const kart = race.karts[k];
-  if (!kart || kart.startTapped || race.state !== COUNTDOWN) return false;
-  kart.startTapped = true;
-  if (race.countdown <= race.physics.startWindowSeconds) { kart.boostT = -1; return true; } // marker: applied at GO
-  return false;
+  if (!kart || kart.startTapped || race.state === DONE) return false;
+  const P = race.physics;
+  const miss = () => { if (++kart.startTries >= num(P.startTries, 1)) kart.startTapped = true; return false; };
+  if (race.state === RUNNING) {
+    if (race.t > num(P.startLateSeconds, 0)) { kart.startTapped = true; return false; }
+    kart.startTapped = true;
+    giveStartBoost(race, kart);
+    return true;
+  }
+  if (race.countdown <= P.startWindowSeconds) { kart.startTapped = true; kart.boostT = -1; return true; } // applied at GO
+  return miss();
+}
+
+function giveStartBoost(race, k) {
+  k.boostT = race.physics.startBoostSeconds;
+  if (k.v < k.st.maxSpeed * 0.5) k.v = k.st.maxSpeed * 0.5;
+  emit(race, 'startboost', k.i);
 }
 
 /** input: { steer: -1..1, useItem: bool } for the player kart (ignored when playerIndex < 0). */
@@ -64,7 +90,7 @@ export function stepRace(race, dt, input) {
       emit(race, 'go', -1);
       for (const k of karts) {
         const cpuBoost = !k.isPlayer && race.rng.next() < race.skill.startBoostChance;
-        if (k.boostT === -1 || cpuBoost) { k.boostT = race.physics.startBoostSeconds; k.v = k.st.maxSpeed * 0.5; emit(race, 'startboost', k.i); }
+        if (k.boostT === -1 || cpuBoost) giveStartBoost(race, k);
         else k.boostT = 0;
       }
     }
@@ -77,6 +103,7 @@ export function stepRace(race, dt, input) {
     if (k.isPlayer && !k.finished) {
       k.steer = input ? input.steer : 0;
       if (input && input.useItem) useItem(race, k);
+      else if (race.playerAutoItem && k.item) aiUseItem(race, k, dt, AUTO_ITEM_SKILL);
     } else {
       aiControl(race, k, dt);
       if (!k.finished) aiUseItem(race, k, dt);
@@ -87,6 +114,10 @@ export function stepRace(race, dt, input) {
   updateProjectiles(race, dt);
   updateTraps(race, dt);
   rankKarts(karts, race.order);
+  if (race.playerIndex >= 0) {
+    const pos = karts[race.playerIndex].pos;
+    if (pos !== race.playerPos) { emit(race, pos > race.playerPos ? 'poslost' : 'posgain', race.playerIndex, pos, race.playerPos); race.playerPos = pos; }
+  }
   updateRubberBand(race);
   if (race.finishedCount >= karts.length) { race.state = DONE; emit(race, 'done', -1); }
   else if (race.t > race.timeLimit) finishByEstimate(race);
@@ -102,25 +133,31 @@ function moveKart(race, k, dt) {
   const P = race.physics, tr = race.track, st = k.st;
   let maxV = st.maxSpeed;
   if (k.finished) maxV *= 0.55;
-  if (k.boostT > 0) { maxV *= 1 + race.itemsCfg.items.turbo.speedBonus; k.boostT -= dt; }
+  if (k.boostT > 0) {
+    maxV *= 1 + race.itemsCfg.items.turbo.speedBonus;
+    k.boostT -= dt;
+    if (k.boostT <= 0) emit(race, 'boostend', k.i);   // turbo, pad or start boost ran out
+  }
   if (k.pulseT > 0) { maxV *= 1 - race.itemsCfg.items.pulse.speedPenalty; k.pulseT -= dt; }
   if (k.shieldT > 0) { k.shieldT -= dt; if (k.shieldT <= 0) emit(race, 'shieldoff', k.i); }
   if (k.invulnT > 0) k.invulnT -= dt;
 
-  // grip limit: on a curve no kart can go faster than its lateral grip allows (depends on Control, not on Speed)
+  // grip limit: on a curve no kart can go faster than its lateral grip allows (depends on Control, not on Speed).
+  // A turbo raises the limit a little, so using it in a curve is still felt (and the stronger drift is the price).
   const cAbs = Math.abs(curvAt(tr, k.d + k.v * 0.25));
   if (cAbs > 1e-6) {
-    const vGrip = Math.sqrt(P.gripFactor * st.lateral / cAbs);
+    let vGrip = Math.sqrt(P.gripFactor * st.lateral / cAbs);
+    if (k.boostT > 0) vGrip *= 1 + race.itemsCfg.items.turbo.speedBonus * num(P.turboGripShare, 0);
     if (vGrip < maxV) maxV = vGrip;
   }
   // CPU difficulty and rubber banding apply after the grip limit, so they also count on curves
   if (!k.isPlayer) maxV *= race.skill.speedFactor * k.ai.rubber;
   const half = halfAt(tr, k.d);
   k.offTrack = Math.abs(k.x) > half + 3;
-  if (k.offTrack) maxV *= P.offTrackFactor;
+  if (k.offTrack) maxV *= 1 - (1 - P.offTrackFactor) * st.roughTake;
   k.inDust = false;
   for (const z of tr.dust) {
-    if (k.d >= z.d && k.d <= z.d + z.len && Math.abs(k.x - z.x) < z.w / 2 + 4) { k.inDust = true; maxV *= 0.65; break; }
+    if (k.d >= z.d && k.d <= z.d + z.len && Math.abs(k.x - z.x) < z.w / 2 + 4) { k.inDust = true; maxV *= 1 - (1 - num(P.dustFactor, 0.65)) * st.roughTake; break; }
   }
   for (const b of tr.boosts) {
     if (k.d >= b.d && k.d <= b.d + b.len && Math.abs(k.x - b.x) < b.w / 2 + 3) {
@@ -142,15 +179,22 @@ function moveKart(race, k, dt) {
     else k.v = Math.max(maxV, k.v - Math.max(90, (k.v - maxV) * 3) * dt);
   }
 
-  // lateral: steering against centrifugal drift on curves (scales with v^2, so fast karts need more control)
+  // lateral: steering against centrifugal drift on curves (scales with v^2, so fast karts need more control).
+  // playerDriftAssist (0..1) softens the drift for the human only, as a learning aid on the easy track.
   const steer = k.stunT > 0 ? 0 : k.steer;
-  const drift = curvAt(tr, k.d) * k.v * k.v * P.centrifugal;
+  const cHere = curvAt(tr, k.d);
+  let drift = cHere * k.v * k.v * P.centrifugal;
+  if (k.isPlayer) drift *= 1 - num(P.playerDriftAssist, 0);
   k.x += (steer * st.lateral - drift + k.bumpV) * dt;
   k.bumpV *= Math.max(0, 1 - 8 * dt);
   const lim = half + P.shoulder;
   if (k.x > lim) k.x = lim; else if (k.x < -lim) k.x = -lim;
 
-  k.d += k.v * dt;
+  // racing line: progress is measured on the centerline, and the inside of a curve is a shorter path
+  // (path length per unit of centerline = 1 - curvature * x). Cutting the inside really pays off.
+  let pathRatio = 1 - cHere * k.x * num(P.insideLine, 0);
+  if (pathRatio < 0.9) pathRatio = 0.9; else if (pathRatio > 1.1) pathRatio = 1.1;
+  k.d += k.v * dt / pathRatio;
   if (!k.finished && k.d >= tr.length) {
     k.finished = true;
     k.finishTime = race.t - (k.d - tr.length) / Math.max(1, k.v);
@@ -170,9 +214,10 @@ function moveKart(race, k, dt) {
       } else emit(race, 'boxbreak', k.i, b.d, b.x);
     }
   }
-  // asteroids
+  // asteroids: the hitbox is a bit smaller than the drawing (hazardForgive px), so near misses feel fair
+  const hf = num(P.hazardForgive, 0);
   for (const a of tr.asteroids) {
-    if (Math.abs(k.d - a.d) < a.r + 5 && Math.abs(k.x - a.x) < a.r + 6) hitKart(race, k, null, 'asteroid');
+    if (Math.abs(k.d - a.d) < a.r + 5 - hf && Math.abs(k.x - a.x) < a.r + 6 - hf) hitKart(race, k, null, 'asteroid');
   }
 }
 
@@ -195,10 +240,10 @@ export function useItem(race, k) {
   if (id === 'turbo') { k.boostT = Math.max(k.boostT, I.turbo.durationSeconds); k.v = Math.max(k.v, k.st.maxSpeed * 1.15); }
   else if (id === 'shield') k.shieldT = I.shield.durationSeconds;
   else if (id === 'comet') {
-    const p = race.projectiles.find((q) => !q.active);
+    const p = freeSlot(race.projectiles);
     if (p) { p.active = true; p.owner = k.i; p.d = k.d + 14; p.x = k.x; p.v = k.v + I.comet.speed; p.t = I.comet.lifetimeSeconds; p.target = -1; }
   } else if (id === 'blackhole') {
-    const tp = race.traps.find((q) => !q.active);
+    const tp = freeSlot(race.traps);
     if (tp) { tp.active = true; tp.owner = k.i; tp.d = k.d - I.blackhole.dropDistance; tp.x = k.x; tp.t = I.blackhole.lifetimeSeconds; }
   } else if (id === 'pulse') {
     for (const o of race.karts) {
@@ -208,8 +253,13 @@ export function useItem(race, k) {
       emit(race, 'pulsed', o.i);
     }
   }
-  emit(race, 'use', k.i, 0, ['turbo', 'shield', 'comet', 'blackhole', 'pulse'].indexOf(id));
+  emit(race, 'use', k.i, 0, ITEM_ORDER.indexOf(id));
   return true;
+}
+
+function freeSlot(pool) {
+  for (let i = 0; i < pool.length; i++) if (!pool[i].active) return pool[i];
+  return null;
 }
 
 function collideKarts(race) {
@@ -221,10 +271,12 @@ function collideKarts(race) {
       if (dd > -KART_LEN && dd < KART_LEN && dx > -KART_WIDTH && dx < KART_WIDTH) {
         const s = dx >= 0 ? 1 : -1;
         const overlap = (KART_WIDTH - Math.abs(dx)) / 2;
-        A.x += s * overlap; B.x -= s * overlap;
-        A.bumpV = s * P.bumpPush; B.bumpV = -s * P.bumpPush;
+        // the sturdier kart (higher Resistance -> lower bumpTake) moves less and keeps more speed
+        const ta = A.st.bumpTake, tb = B.st.bumpTake, sum = ta + tb;
+        A.x += s * overlap * 2 * ta / sum; B.x -= s * overlap * 2 * tb / sum;
+        A.bumpV = s * P.bumpPush * ta; B.bumpV = -s * P.bumpPush * tb;
         const back = dd >= 0 ? B : A;
-        back.v *= 1 - P.bumpSpeedLoss;
+        back.v *= 1 - P.bumpSpeedLoss * back.st.bumpTake;
         if (A.isPlayer || B.isPlayer) emit(race, 'bump', A.isPlayer ? A.i : B.i);
       }
     }
@@ -272,6 +324,7 @@ function updateTraps(race, dt) {
     if (tp.t <= 0) { tp.active = false; continue; }
     for (const o of race.karts) {
       if (o.i === tp.owner && life - tp.t < 1) continue;   // grace time for the one who dropped it
+      if (o.finished || (o.invulnT > 0 && o.shieldT <= 0)) continue;   // a kart still recovering drives over it harmlessly
       if (Math.abs(o.d - tp.d) < B.radius && Math.abs(o.x - tp.x) < B.radius + 5) {
         if (hitKart(race, o, null, 'blackhole') || o.shieldT === 0) { tp.active = false; emit(race, 'trapHit', o.i, tp.d, tp.x); break; }
       }
@@ -279,17 +332,18 @@ function updateTraps(race, dt) {
   }
 }
 
-// Light rubber banding (max +/- rubberBandMax): CPUs speed up when far behind the reference and ease off when far ahead.
-// Reference = player; in CPU-only races (balance test), the field average.
+// Light rubber banding: CPUs speed up (up to rubberBehindMax) when far behind the reference and ease off (up to
+// rubberAheadMax) when far ahead. Both default to rubberBandMax. Reference = player; in CPU-only races, the field average.
 function updateRubberBand(race) {
   const P = race.physics;
+  const behindMax = num(P.rubberBehindMax, P.rubberBandMax), aheadMax = num(P.rubberAheadMax, P.rubberBandMax);
   let ref;
   if (race.playerIndex >= 0) ref = race.karts[race.playerIndex].d;
   else { ref = 0; for (const k of race.karts) ref += k.d; ref /= race.karts.length; }
   for (const k of race.karts) {
     if (k.isPlayer) continue;
     const f = Math.max(-1, Math.min(1, (ref - k.d) / P.rubberBandRange));
-    k.ai.rubber = 1 + f * P.rubberBandMax;
+    k.ai.rubber = 1 + f * (f > 0 ? behindMax : aheadMax);
   }
 }
 

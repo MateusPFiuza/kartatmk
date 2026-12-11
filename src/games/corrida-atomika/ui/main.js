@@ -128,6 +128,7 @@ function beginRace() {
   input.reset();
   globalThis.__corridaFastForward = false;
   race = startPhase(champ);
+  race.playerAutoItem = params.get('autoitem') === '1' || lsGet('corrida-atomika:auto-item') === '1';   // optional aid
   renderer.setPhase(race.phase, race.track);
   acc = 0; afterFinish = 0; lastItem = undefined; paused = false;
   setItemButton(null);
@@ -331,7 +332,7 @@ async function boot() {
   renderer = createRenderer(canvas, assets);
   podium = createPodium(canvas, assets.atlas);
   input = createInput({ surface: stage, itemButton: $('#btn-item'), unitPx,
-    onTap: () => { if (mode === 'race' && race && race.state === COUNTDOWN) tapStart(race, race.playerIndex); } });
+    onTap: () => { if (mode === 'race' && race && race.state !== DONE) tapStart(race, race.playerIndex); } });
 
   on('play', () => { buildSelect(); show('select'); });
   on('ranking', () => showRanking(mode === 'podium' ? 'podium' : 'title'));

@@ -3,7 +3,7 @@
   "boxRespawnSeconds": 5,
   "items": {
     "turbo": { "name": "Turbo Foguete", "durationSeconds": 1.6, "speedBonus": 0.35 },
-    "shield": { "name": "Escudo de Luz", "durationSeconds": 5 },
+    "shield": { "name": "Escudo de Luz", "durationSeconds": 8 },
     "comet": { "name": "Cometa", "speed": 170, "lifetimeSeconds": 2.6, "homing": 55, "stunSeconds": 1.0, "range": 260 },
     "blackhole": { "name": "Mini Buraco Negro", "lifetimeSeconds": 15, "dropDistance": 22, "radius": 9 },
     "pulse": { "name": "Pulso Solar", "durationSeconds": 2, "speedPenalty": 0.25, "minPosition": 6 }

@@ -52,12 +52,12 @@ test('perfect start tap gives a start boost; early tap does not', () => {
   assert.ok(r2.karts[7].boostT > 0);
 });
 
-test('off track halves top speed', () => {
+test('off track cuts top speed to offTrackFactor', () => {
   const r = makeRace(); run(r, 0.1);
   const me = r.karts[7];
   for (let i = 0; i < 360; i++) { me.x = r.phase.width / 2 + 12; stepRace(r, DT, { steer: 0, useItem: false }); }
   assert.ok(me.offTrack);
-  assert.ok(Math.abs(me.v - me.st.maxSpeed * 0.5) < 1, `${me.v} vs ${me.st.maxSpeed}`);
+  assert.ok(Math.abs(me.v - me.st.maxSpeed * r.physics.offTrackFactor) < 1, `${me.v} vs ${me.st.maxSpeed}`);
 });
 
 test('Turbo: +35% speed while active', () => {
@@ -143,10 +143,152 @@ test('item box gives one item, holds one at a time, respawns after 5 s', () => {
   assert.ok(box.respawn <= 0);
 });
 
-test('rubber banding stays within +/-8%', () => {
+test('rubber banding: CPUs behind the player speed up a little, CPUs ahead ease off a little more', () => {
+  for (let ph = 0; ph < 3; ph++) {
+    const r = makeRace(ph); run(r, 3);
+    const P = r.physics, up = P.rubberBehindMax ?? P.rubberBandMax, down = P.rubberAheadMax ?? P.rubberBandMax;
+    assert.ok(up <= 0.08 + 1e-9 && down <= 0.15 + 1e-9, 'light touch only');
+    r.karts[7].d = 100000; run(r, 0.1);
+    for (const k of r.karts.slice(0, 7)) assert.ok(Math.abs(k.ai.rubber - (1 + up)) < 1e-9);
+    r.karts[7].d = -100000; run(r, 0.1);
+    for (const k of r.karts.slice(0, 7)) assert.ok(Math.abs(k.ai.rubber - (1 - down)) < 1e-9);
+  }
+});
+
+test('start boost: a tap right after GO still counts, a late tap does not', () => {
+  const r = makeRace(); run(r, 0.1);
+  assert.equal(r.state, RUNNING);
+  assert.ok(r.t <= r.physics.startLateSeconds);
+  assert.equal(tapStart(r, 7), true);
+  assert.ok(r.karts[7].boostT > 0 && r.karts[7].v >= r.karts[7].st.maxSpeed * 0.5);
+  assert.equal(tapStart(r, 7), false, 'only the first tap counts');
+  const late = makeRace(); run(late, 0.5);
+  assert.equal(tapStart(late, 7), false);
+  assert.equal(late.karts[7].boostT, 0);
+});
+
+// holds the player at a fixed lateral position on Órbita's 3rd curve (curve +6, a right turn: inside is x > 0)
+function onCurve(x, setup) {
+  const r = makeRace(); run(r, 0.1);
+  const me = r.karts[7];
+  for (const k of r.karts) if (k !== me) k.d = -5000;
+  me.d = 3300; me.x = x; me.v = 150;
+  if (setup) setup(r, me);
+  const d0 = me.d;
+  for (let i = 0; i < 60; i++) { me.x = x; stepRace(r, DT, { steer: 0, useItem: false }); r.eventCount = 0; }
+  return { r, me, gained: me.d - d0 };
+}
+
+test('start boost: an early tap leaves one more chance, but tapping nonstop does not work', () => {
+  assert.equal(data.phases.physics.startTries, 2);
+  const r = makeRace(); r.countdown = 1.5;
+  assert.equal(tapStart(r, 7), false, 'too early');
+  r.countdown = 0.3;
+  assert.equal(tapStart(r, 7), true, 'second tap in the window still wins');
+  const spam = makeRace(); spam.countdown = 1.5;
+  tapStart(spam, 7); spam.countdown = 1.0; tapStart(spam, 7);
+  spam.countdown = 0.3;
+  assert.equal(tapStart(spam, 7), false, 'two misses spend the chances');
+});
+
+test('events: boost end, position gained and lost', () => {
   const r = makeRace(); run(r, 3);
-  r.karts[7].d = 100000; run(r, 0.1);
-  for (const k of r.karts.slice(0, 7)) assert.ok(k.ai.rubber <= 1.08 + 1e-9 && k.ai.rubber >= 0.92 - 1e-9);
+  const me = r.karts[7];
+  const seen = (type) => { for (let e = 0; e < r.eventCount; e++) if (r.events[e].type === type && r.events[e].k === 7) return r.events[e]; return null; };
+  me.item = 'turbo'; useItem(r, me);
+  let end = null;
+  for (let i = 0; i < 200 && !end; i++) { r.eventCount = 0; stepRace(r, DT, { steer: 0, useItem: false }); end = seen('boostend'); }
+  assert.ok(end, 'boostend');
+  for (const k of r.karts) if (k !== me) k.d = me.d - 500;
+  r.eventCount = 0; stepRace(r, DT, { steer: 0, useItem: false });
+  const gain = seen('posgain');
+  assert.ok(gain && gain.d === 1);
+  r.karts[0].d = me.d + 300;
+  r.eventCount = 0; stepRace(r, DT, { steer: 0, useItem: false });
+  const lost = seen('poslost');
+  assert.ok(lost && lost.d === 2 && lost.x === 1);
+});
+
+test('turbo is felt even in a curve (raises the grip limit a little)', () => {
+  const plain = onCurve(0), boosted = onCurve(0, (r, me) => { me.item = 'turbo'; useItem(r, me); });
+  assert.ok(boosted.me.v > plain.me.v * 1.1, `${boosted.me.v} vs ${plain.me.v}`);
+});
+
+test('racing line: the inside of a curve is a shorter path', () => {
+  const inside = onCurve(40), outside = onCurve(-40);
+  assert.ok(inside.gained > outside.gained * 1.03, `${inside.gained} vs ${outside.gained}`);
+  const straight = makeRace(); run(straight, 0.1);
+  straight.karts[7].d = 1300; straight.karts[7].x = 40;   // straight: no effect
+  const d0 = straight.karts[7].d, v = straight.karts[7].v;
+  stepRace(straight, DT, { steer: 0, useItem: false });
+  assert.ok(Math.abs(straight.karts[7].d - d0 - v * DT) < 0.2);
+});
+
+test('drift assist on the easy track softens the drift for the player only', () => {
+  const drift = (assist) => {
+    const r = makeRace(); run(r, 0.1);
+    r.physics = { ...r.physics, playerDriftAssist: assist };
+    const me = r.karts[7]; me.d = 3300; me.x = 0; me.v = 150;
+    for (let i = 0; i < 30; i++) { stepRace(r, DT, { steer: 0, useItem: false }); r.eventCount = 0; }
+    return -me.x;   // pushed to the outside (left)
+  };
+  assert.ok(data.phases.phases[0].physics.playerDriftAssist > 0);
+  const full = drift(0), helped = drift(0.35);
+  assert.ok(full > 0 && helped < full * 0.75, `${helped} vs ${full}`);
+});
+
+test('Resistance makes a sturdy kart: smaller loss in bumps and off track', () => {
+  const r = makeRace(); run(r, 3);
+  const teresa = r.karts[1], francisco = r.karts[3];   // RES 5 and RES 2
+  assert.ok(teresa.st.bumpTake < francisco.st.bumpTake);
+  assert.ok(teresa.st.roughTake < francisco.st.roughTake);
+  for (const k of r.karts) k.d = -5000;
+  // Francisco runs into Teresa from behind: Francisco (the one behind) loses speed
+  teresa.d = 2000; teresa.x = 0; francisco.d = 1995; francisco.x = 3; francisco.v = 200;
+  stepRace(r, DT, { steer: 0, useItem: false });
+  const lostF = 1 - francisco.v / 200;
+  for (const k of r.karts) k.d = -5000;
+  francisco.d = 2600; francisco.x = 0; teresa.d = 2595; teresa.x = 3; teresa.v = 200;
+  stepRace(r, DT, { steer: 0, useItem: false });
+  const lostT = 1 - teresa.v / 200;
+  assert.ok(lostT < lostF, `${lostT} vs ${lostF}`);
+  assert.ok(francisco.bumpV !== 0 && teresa.bumpV !== 0);
+});
+
+test('optional automatic item uses the player item at a sensible moment', () => {
+  const r = makeRace(); run(r, 2);
+  const me = r.karts[7];
+  me.item = 'shield'; run(r, 2);
+  assert.equal(me.item, 'shield', 'off by default');
+  r.playerAutoItem = true; run(r, 5);
+  assert.equal(me.item, null);
+});
+
+test('Black Hole is not wasted on a kart that is still recovering', () => {
+  const r = makeRace(); run(r, 2);
+  const me = r.karts[7], victim = r.karts[0];
+  for (const k of r.karts) if (k !== me && k !== victim) k.d = -5000;
+  me.item = 'blackhole'; useItem(r, me);
+  const trap = r.traps.find((t) => t.active);
+  victim.d = trap.d; victim.x = trap.x; victim.invulnT = 1; victim.v = 0;
+  stepRace(r, DT, { steer: 0, useItem: false }); r.eventCount = 0;
+  assert.equal(trap.active, true);
+  assert.equal(victim.stunT, 0);
+});
+
+test('asteroid hitbox forgives a near miss of a few px', () => {
+  const r = makeRace(2); run(r, 0.1);
+  const me = r.karts[7];
+  for (const k of r.karts) if (k !== me) k.d = -5000;
+  const hf = r.physics.hazardForgive;
+  assert.ok(hf >= 2);
+  r.track.asteroids.push({ d: 3000, x0: 0, amp: 0, speed: 0, phase: 0, x: 0, r: 9 });
+  me.d = 3000; me.x = 9 + 6 - hf + 0.5;   // would have been a hit with the old box
+  stepRace(r, DT, { steer: 0, useItem: false });
+  assert.equal(me.stunT, 0);
+  me.x = 4; me.invulnT = 0;
+  stepRace(r, DT, { steer: 0, useItem: false });
+  assert.ok(me.stunT > 0, 'a real hit still counts');
 });
 
 test('championship: player + 7 distinct CPUs, 3 phases, points accumulate', () => {
