@@ -7,7 +7,8 @@ jogado com um dedo. Site estático: o app do evento só abre o link.
 - 3 fases: Órbita (fácil), Nebulosa (média) e Cinturão de Asteroides (difícil). 8 karts por corrida.
 - 5 power-ups: Turbo Foguete, Escudo de Luz, Cometa, Mini Buraco Negro e Pulso Solar.
 - Pontos por posição somam na classificação geral e definem o pódio final.
-- Tudo original: arte gerada por script, música e efeitos sintetizados com Web Audio. Nenhum asset de terceiros.
+- Tudo original: arte gerada por script (com retratos e fundos pintados pelo Codex a partir de descrições originais),
+  música e efeitos sintetizados com Web Audio. Nenhum asset de terceiros.
 
 ## Jogar no computador
 
@@ -45,20 +46,42 @@ supabase/    migração proposta para o ranking online (não aplicada)
 1. Em `src/games/corrida-atomika/data/characters.json`, adicione um objeto com `id` (minúsculas e hífens), `name`,
    `shortName`, `initials`, `kind` (`saint` ou `lineup`), `enabled`, `kartColor`, `accentColor` e `stats`.
 2. Os 4 stats vão de 1 a 5 e **somam 14** (o teste unitário confere).
-3. Rode `npm run assets` para gerar os sprites. Para um santo novo, crie uma função de retrato em
-   `tools/generate_assets.py` (veja `portrait_faustina`) e registre no dicionário dentro de `portrait()`; sem isso ele usa o
-   capacete com iniciais.
+3. Rode `npm run assets` para gerar os sprites. Para um santo novo: coloque o retrato pintado em
+   `assets/source/portraits/<id>.png` (fundo magenta) e descreva a roupa dele em `head_parts()` de `tools/pilots3d.py`
+   (é dali que saem os sprites de corrida e do pódio). Sem isso ele usa o capacete com iniciais.
 4. Para tirar alguém do jogo sem apagar, use `"enabled": false`. O jogo precisa de pelo menos 8 pilotos ativos.
 5. Rode `npm test` (inclui o teste de equilíbrio).
 
 ## Como trocar a foto de alguém da line-up
 
 1. Coloque a foto em `assets/source/photos/<id>.jpg` (exemplo: `thayna-azevedo.jpg`), com rosto de frente no alto da foto.
-2. Rode `npm run assets` (Python 3 com Pillow). O script recorta, reduz por vizinho mais próximo, limita a 16 cores dentro
+2. Rode `npm run assets` (Python 3 com Pillow e numpy). O script recorta, reduz por vizinho mais próximo, limita a 16 cores dentro
    da paleta global e aplica o contorno de 1 px. O resultado vai para o atlas.
 3. Sem foto, o personagem aparece com um capacete com as iniciais. Se o atlas faltar, o jogo mostra as iniciais.
 
 As fotos só devem entrar com autorização da pessoa. Só o retrato de 64x64 é publicado.
+
+## Arte
+
+Toda a arte sai de `python3 tools/generate_assets.py` (Python 3 com Pillow e numpy). A direção é a dos jogos de kart dos
+anos 90: karts "gordinhos" com cara de pré-renderizados, cores vivas, piloto grande e cenários com profundidade, sem copiar
+nenhum personagem, kart, item, pista ou HUD de jogo existente.
+
+- **Sprites 3D em pixel art** (`tools/sprite3d.py`): cada kart, piloto, caixa, asteroide, ícone de item e planeta é um
+  conjunto de primitivas 3D (esferas, caixas, cilindros). Um raio por pixel acha a superfície e a luz vira 4 tons de uma
+  rampa de cores (sombra puxando para roxo, luz para amarelo) mais um brilho nas peças lisas. Depois vêm o contorno de 1 px
+  e o limite de 16 cores por sprite (o gerador falha se passar disso).
+- **Modelos** (`tools/pilots3d.py`): o kart e as roupas dos 4 santos (Santa Faustina: hábito branco, véu escuro e touca
+  branca; Santa Teresa: sári branco com 3 faixas azuis; São João Paulo II: batina branca, murça e solidéu; São Francisco:
+  hábito marrom com cordão, tonsura e barba). A line-up usa capacete com as cores do kart. Objetos em `tools/props3d.py`.
+- **Quadros**: corrida 30x32 (`c`, `l`, `r`, `spin0` a `spin3`), pódio 48x64 (4 poses de comemoração), caixa de item e
+  asteroide com 4 quadros girando, buraco negro com 4 quadros, cometa e chamas do turbo com 2.
+- **Fontes pintadas** em `assets/source/` (geradas com o Codex a partir de descrições originais, uma imagem por pedido):
+  `portraits/<id>.png` (retratos dos santos, fundo magenta) e `backgrounds/bg-<fase>.png` (fundos das 3 fases e do pódio).
+  O gerador recorta, reduz por BOX, limita as cores sem pontilhado, aplica o contorno e faz os fundos emendarem na
+  horizontal. Se uma fonte faltar, entra o desenho procedural.
+- **Folha para aprovação**: `python3 tools/art_sheet.py` gera `docs/screenshots/arte-santos-4x.png` (os 4 santos em todos os
+  quadros, ampliados 4x). Comparação com a versão anterior em `docs/screenshots/antes-depois.png`.
 
 ## Como ajustar stats, pontos e itens
 

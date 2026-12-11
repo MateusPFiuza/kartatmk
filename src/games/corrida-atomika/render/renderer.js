@@ -15,12 +15,21 @@ for (let y = HORIZON; y < H; y++) {
   rowScale[y] = s; rowDz[y] = K * (1 / s - 1);
 }
 const DZ_PLAYER = rowDz[PLAYER_Y];
+// neblina perto do horizonte (4 níveis por faixa de linhas): a pista "some" no espaço e ganha profundidade
+const rowFog = new Uint8Array(H);
+for (let y = 0; y < H; y++) rowFog[y] = y < HORIZON + 10 ? 3 : y < HORIZON + 24 ? 2 : y < HORIZON + 42 ? 1 : 0;
+const FOG_MIX = [0, 0.16, 0.32, 0.5];
 const DZ_FAR = rowDz[HORIZON], DZ_NEAR = rowDz[H - 1];
 
 function hexToU32(hex) {
   const n = parseInt(hex.slice(1), 16);
   const r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;
   return (255 << 24) | (b << 16) | (g << 8) | r;   // little-endian RGBA
+}
+function mix(u, v, f) {
+  const r = (u & 255) + ((v & 255) - (u & 255)) * f, g = ((u >> 8) & 255) + (((v >> 8) & 255) - ((u >> 8) & 255)) * f;
+  const b = ((u >> 16) & 255) + (((v >> 16) & 255) - ((u >> 16) & 255)) * f;
+  return (255 << 24) | ((b | 0) << 16) | ((g | 0) << 8) | (r | 0);
 }
 function shade(u, f) {
   const r = Math.min(255, (u & 255) * f) | 0, g = Math.min(255, ((u >> 8) & 255) * f) | 0, b = Math.min(255, ((u >> 16) & 255) * f) | 0;
@@ -37,7 +46,7 @@ export function createRenderer(canvas, assets) {
   const order = new Int16Array(MAX_SPRITES);
   const particles = Array.from({ length: MAX_PARTICLES }, () => ({ life: 0, d: 0, x: 0, vd: 0, vx: 0, h: 0, vh: 0, color: '#fff' }));
   const proj = { x: 0, y: 0, s: 0, ok: false };
-  let P = null, track = null, phase = null, bg = null, roadTile = null, dustTile = null;
+  let P = null, track = null, phase = null, bg = null, roadTile = null, dustTile = null, FP = null;
   let shake = 0;
 
   function setPhase(ph, tr) {
@@ -53,6 +62,19 @@ export function createRenderer(canvas, assets) {
     bg = assets.backgrounds?.[ph.id] || proceduralBackground(P, ph.id);
     roadTile = assets.tiles?.[`road_${ph.id}`] || null;
     dustTile = assets.tiles?.dust || null;
+    // paletas da pista por nível de neblina: faixas claras/escuras alternadas, linha branca de borda e aro escuro
+    FP = FOG_MIX.map((f) => {
+      const m = (u) => mix(u, P.space2, f);
+      const tile = new Uint32Array(256), tileAlt = new Uint32Array(256);
+      for (let i = 0; i < 256; i++) {
+        const base = roadTile ? roadTile.pixels[i] : ((i >> 4) & 1 ? P.roadAlt : P.road);
+        tile[i] = m(base); tileAlt[i] = m(shade(base, 0.9));
+      }
+      return {
+        tile, tileAlt, shoulder: m(P.shoulder), shoulderAlt: m(P.shoulderAlt), curbA: m(P.curbA), curbB: m(P.curbB),
+        edge: m(hexToU32('#f4f4f4')), rim: m(hexToU32('#0a0a14')), line: m(P.line),
+      };
+    });
     for (const p of particles) p.life = 0;
   }
 
@@ -92,16 +114,20 @@ export function createRenderer(canvas, assets) {
       const x0 = Math.max(0, Math.round(cx - hw - curb - sh)), x1 = Math.min(W, Math.round(cx + hw + curb + sh));
       const rl = cx - hw, rr = cx + hw;
       const ty = ((d | 0) & 15) * 16;
+      const F = FP[rowFog[y]], tile = alt ? F.tileAlt : F.tile;
+      const ew = s > 0.62 ? 2 : 1;
       for (let x = x0; x < x1; x++) {
         let c;
-        if (x < rl - curb || x >= rr + curb) c = alt ? P.shoulderAlt : P.shoulder;
-        else if (x < rl || x >= rr) c = curbOn ? P.curbA : P.curbB;
-        else if (roadTile) c = roadTile.pixels[ty + ((x - (rl | 0)) & 15)];
-        else c = alt ? P.roadAlt : P.road;
+        if (x < rl - curb || x >= rr + curb) c = alt ? F.shoulderAlt : F.shoulder;
+        else if (x < rl || x >= rr) c = curbOn ? F.curbA : F.curbB;
+        else if (x < rl + ew || x >= rr - ew) c = F.edge;
+        else c = tile[ty + ((x - (rl | 0)) & 15)];
         buf[rowBase + x] = c;
       }
+      if (x0 > 0) buf[rowBase + x0] = F.rim;
+      if (x1 < W) buf[rowBase + x1 - 1] = F.rim;
       // center dashes
-      if ((Math.floor(d / 28) & 1) === 0) { const lx = Math.round(cx); if (lx >= 0 && lx < W) buf[rowBase + lx] = P.line; }
+      if ((Math.floor(d / 28) & 1) === 0) { const lx = Math.round(cx); if (lx >= 0 && lx < W) buf[rowBase + lx] = F.line; }
       // start and finish lines (checkered)
       if ((d >= len && d < len + 10) || (d >= 0 && d < 4)) {
         const ck = Math.floor(d / 3.5) & 1;
@@ -147,8 +173,15 @@ export function createRenderer(canvas, assets) {
     let fname;
     if (k.stunT > 0) fname = `kart_${id}_spin${(Math.floor(k.spin) & 3)}`;
     else fname = k.steer < -0.35 ? `kart_${id}_l` : k.steer > 0.35 ? `kart_${id}_r` : `kart_${id}_c`;
-    if (k.boostT > 0 && k.stunT <= 0) blit(`flame_${(t * 20 | 0) & 1}`, x, y + 3 * s, s);
-    if (!blit(fname, x, y, s)) {
+    // sombra no chão (dois retângulos = elipse em pixel art)
+    const sw = Math.round(24 * s), sh = Math.max(1, Math.round(3 * s));
+    ctx.fillStyle = 'rgba(6,4,16,0.42)';
+    ctx.fillRect(Math.round(x - sw / 2), Math.round(y - sh - 1 * s), sw, sh);
+    ctx.fillRect(Math.round(x - sw / 2 + 2 * s), Math.round(y - 1 * s), Math.round(sw - 4 * s), Math.max(1, Math.round(1.5 * s)));
+    const drawn = blit(fname, x, y, s);
+    // turbo: chamas saem dos escapamentos (8 px acima da base do sprite) e descem por cima do para-choque
+    if (k.boostT > 0 && k.stunT <= 0) blit(`flame_${(t * 20 | 0) & 1}`, x, y + 2 * s, s);
+    if (!drawn) {
       // fallback: colored block + initials
       const w = Math.round(22 * s), h = Math.round(16 * s);
       ctx.fillStyle = k.char.kartColor || '#888';
@@ -162,7 +195,16 @@ export function createRenderer(canvas, assets) {
         ctx.strokeStyle = '#9ff'; ctx.strokeRect(Math.round(x - 14 * s), Math.round(y - 28 * s), Math.round(28 * s), Math.round(30 * s));
       }
     }
-    if (k.pulseT > 0 && ((t * 12) | 0) & 1) { ctx.fillStyle = '#ffd23f'; ctx.fillRect(Math.round(x - 1), Math.round(y - 34 * s), 3, 3); }
+    if (k.stunT > 0 && s > 0.5) {
+      // estrelinhas girando sobre a cabeça durante o giro (só brilho, nada de dano)
+      for (let i = 0; i < 3; i++) {
+        const a = t * 9 + i * 2.094;
+        const sx = Math.round(x + Math.cos(a) * 9 * s), sy = Math.round(y - 33 * s + Math.sin(a) * 2.5 * s);
+        ctx.fillStyle = i === 1 ? '#7fe8ff' : '#ffd23f';
+        ctx.fillRect(sx - 1, sy, 3, 1); ctx.fillRect(sx, sy - 1, 1, 3);
+      }
+    }
+    if (k.pulseT > 0 && ((t * 12) | 0) & 1) { ctx.fillStyle = '#ffd23f'; ctx.fillRect(Math.round(x - 1), Math.round(y - 36 * s), 3, 3); }
   }
 
   function collectSprites(race, camD) {
@@ -193,11 +235,16 @@ export function createRenderer(canvas, assets) {
       const s = p.s;
       if (sp.kind === 1) {
         const bob = Math.sin(t * 4 + r.x) * 1.5 * s;
-        if (!blit(`box_${(t * 4 | 0) & 1}`, p.x, p.y - 2 * s + bob, s)) { ctx.fillStyle = '#ffe28a'; const w = Math.round(12 * s); ctx.fillRect(Math.round(p.x - w / 2), Math.round(p.y - w - 2 * s + bob), w, w); }
+        if (!blit(`box_${(t * 8 + r.x * 0.1 | 0) & 3}`, p.x, p.y - 2 * s + bob, s)) { ctx.fillStyle = '#ffe28a'; const w = Math.round(12 * s); ctx.fillRect(Math.round(p.x - w / 2), Math.round(p.y - w - 2 * s + bob), w, w); }
+        else if (s > 0.55 && (((t * 5 + r.x * 0.37 + r.d * 0.01) | 0) % 4) === 0) {
+          // brilho: estrela de 4 pontas que pisca num canto da caixa
+          const gx = Math.round(p.x + 6 * s), gy = Math.round(p.y - 15 * s + bob);
+          ctx.fillStyle = '#ffffff'; ctx.fillRect(gx - 2, gy, 5, 1); ctx.fillRect(gx, gy - 2, 1, 5);
+        }
       } else if (sp.kind === 2) {
-        if (!blit(`asteroid_${(t * 3 | 0) & 1}`, p.x, p.y + 2 * s, s * 1.1)) { ctx.fillStyle = '#8a5a44'; const w = Math.round(18 * s); ctx.fillRect(Math.round(p.x - w / 2), Math.round(p.y - w), w, w); }
+        if (!blit(`asteroid_${(t * 5 + r.d * 0.01 | 0) & 3}`, p.x, p.y + 2 * s, s * 1.1)) { ctx.fillStyle = '#8a5a44'; const w = Math.round(18 * s); ctx.fillRect(Math.round(p.x - w / 2), Math.round(p.y - w), w, w); }
       } else if (sp.kind === 3) {
-        if (!blit(`hole_${(t * 6 | 0) & 1}`, p.x, p.y + 2 * s, s)) { ctx.fillStyle = '#2a0a3a'; ctx.fillRect(Math.round(p.x - 8 * s), Math.round(p.y - 5 * s), Math.round(16 * s), Math.round(6 * s)); }
+        if (!blit(`hole_${(t * 10 | 0) & 3}`, p.x, p.y + 2 * s, s)) { ctx.fillStyle = '#2a0a3a'; ctx.fillRect(Math.round(p.x - 8 * s), Math.round(p.y - 5 * s), Math.round(16 * s), Math.round(6 * s)); }
       } else if (sp.kind === 4) {
         if (!blit(`comet_${(t * 12 | 0) & 1}`, p.x, p.y - 4 * s, s)) { ctx.fillStyle = '#7fe8ff'; ctx.fillRect(Math.round(p.x - 3), Math.round(p.y - 10 * s), 6, 6); }
       } else if (sp.kind === 5) drawKart(r, p.x, p.y, s, t);

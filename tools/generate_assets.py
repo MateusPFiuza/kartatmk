@@ -1,26 +1,35 @@
 #!/usr/bin/env python3
-"""Corrida Atômika: procedural pixel-art generator (Pillow only, no downloads).
+"""Corrida Atômika: gerador da pixel art (Pillow + numpy, nada é baixado da internet).
 
-Reads src/games/corrida-atomika/data/characters.json and, when present, assets/source/photos/<id>.jpg
-(only for the line-up). Writes, under src/games/corrida-atomika/assets/:
-  atlas.png + atlas.json  portraits 64x64, race sprites 24x28 (l/c/r + 4 spin), podium 48x64 (4 frames),
-                          kart parts, items, hazards, deco, road/dust tiles
-  bg-<phase>.png          180x320 parallax background per phase
-  icon.png                favicon
-Rerun after changing a photo:  python3 tools/generate_assets.py
-All art is original: drawn here with simple shapes from a shared global palette (max 16 colors per character).
+Lê src/games/corrida-atomika/data/characters.json e, quando existirem, as fontes em assets/source/:
+  photos/<id>.jpg           fotos da line-up (só com autorização; viram retrato 64x64)
+  portraits/<id>.png        retratos pintados dos santos (gerados com o Codex, fundo magenta)
+  backgrounds/bg-<fase>.png fundos das fases (gerados com o Codex); viram 180x320 e emendam na horizontal
+Sem essas fontes, tudo cai no desenho procedural daqui. Os sprites de corrida (30x32: c/l/r + 4 de giro), do pódio
+(48x64: 4 quadros), itens, caixas, perigos e decoração são renderizados por tools/sprite3d.py (mini renderizador 3D
+com luz em poucos tons, visual "pré-renderizado") a partir dos modelos em tools/pilots3d.py e tools/props3d.py.
+Saída em src/games/corrida-atomika/assets/: atlas.png + atlas.json, bg-<fase>.png, icon.png.
+Rode de novo depois de trocar uma foto ou fonte:  python3 tools/generate_assets.py
+Toda a arte é original. Cada sprite tem no máximo 16 cores e contorno de 1 px.
 """
 import json
 import math
 import random
+import sys
 from pathlib import Path
 
+import numpy as np
 from PIL import Image, ImageDraw
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import pilots3d  # noqa: E402
+import props3d  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 GAME = ROOT / 'src' / 'games' / 'corrida-atomika'
 OUT = GAME / 'assets'
-PHOTOS = ROOT / 'assets' / 'source' / 'photos'
+SOURCE = ROOT / 'assets' / 'source'
+PHOTOS = SOURCE / 'photos'
 
 # ---------------------------------------------------------------- global palette
 BASE = {
@@ -32,7 +41,7 @@ BASE = {
     'visor': '#202a44', 'visor2': '#5a7ab8', 'tire': '#22222c', 'tire2': '#3c3c48', 'metal': '#9aa0b4', 'metal2': '#5a6074',
     'red': '#e23b3b', 'flame1': '#ffd23f', 'flame2': '#ff7a1a', 'flame3': '#ffffff', 'cyan': '#7fe8ff', 'cyan2': '#2fa8d0',
     'purple1': '#a855f7', 'purple2': '#5a2a8a', 'purple3': '#1a0a2a', 'pink': '#ff7ac6', 'rock1': '#a0705a', 'rock2': '#6e4636',
-    'rock3': '#4a2c22', 'green': '#5fa24a', 'shield': '#9ff0ff',
+    'rock3': '#4a2c22', 'green': '#5fa24a', 'shield': '#9ff0ff', 'halo': '#fff3b0',
 }
 PALETTE = dict(BASE)
 
@@ -261,239 +270,175 @@ def portrait_from_photo(path, ch):
     return outline(limit_colors(im, 15))
 
 
+def portrait_from_painting(path, size=64, crop=(0.1, 0.03, 0.9, 0.83)):
+    """Retrato pintado (fundo magenta) -> 64x64: recorte no rosto, redução BOX com alfa pré-multiplicado,
+    até 15 cores adaptativas sem pontilhado e contorno de 1 px."""
+    src = Image.open(path).convert('RGB')
+    w, h = src.size
+    src = src.crop((int(crop[0] * w), int(crop[1] * h), int(crop[2] * w), int(crop[3] * h)))
+    a = np.asarray(src).astype(np.float32)
+    r, g, b = a[..., 0], a[..., 1], a[..., 2]
+    bg = (r > 150) & (b > 150) & (g < 120) & (np.abs(r - b) < 90)
+    alpha = (~bg).astype(np.float32)
+    small = []
+    for ch in range(3):
+        small.append(np.asarray(Image.fromarray(a[..., ch] * alpha, 'F').resize((size, size), Image.BOX)))
+    al = np.asarray(Image.fromarray(alpha, 'F').resize((size, size), Image.BOX))
+    rgb = np.stack(small, -1) / np.maximum(al, 1e-3)[..., None]
+    opaque = al > 0.5
+    rgbimg = Image.fromarray(np.clip(rgb, 0, 255).astype(np.uint8), 'RGB')
+    q = rgbimg.quantize(colors=15, method=Image.Quantize.MAXCOVERAGE, dither=Image.Dither.NONE).convert('RGB')
+    out = np.zeros((size, size, 4), np.uint8)
+    out[..., :3] = np.asarray(q)
+    out[..., 3] = np.where(opaque, 255, 0)
+    im = Image.fromarray(out, 'RGBA').copy()
+    # base reta (o busto termina na borda de baixo) e contorno
+    return limit_colors(outline(im), 16)
+
+
+def portrait_helmet3d(ch):
+    """Line-up sem foto: capacete original em 3D com as cores do kart e as iniciais no visor. Não é retrato da pessoa."""
+    im = pilots3d.helmet_portrait(ch)
+    vis = {pilots3d.COMMON['visor'][i] for i in range(4)}
+    px = im.load()
+    xs, ys = [], []
+    for y in range(im.height):
+        for x in range(im.width):
+            p = px[x, y]
+            if p[3] and '#%02x%02x%02x' % p[:3] in vis:
+                xs.append(x)
+                ys.append(y)
+    ini = ch.get('initials', '')[:2]
+    tw = len(ini) * 8 - 2
+    cx = (min(xs) + max(xs)) // 2 if xs else 32
+    cy = (min(ys) + max(ys)) // 2 if ys else 30
+    tx, ty = cx - tw // 2, cy - 5
+    text(im, ini, tx + 1, ty + 1, hexrgb('#0c1020') + (255,), 2)
+    text(im, ini, tx, ty, hexrgb(ch['accentColor'] if ch['accentColor'].lower() not in ('#1e2a44',) else '#ffffff') + (255,), 2)
+    return limit_colors(outline(im), 16)
+
+
 def portrait(ch):
     photo = PHOTOS / f"{ch['id']}.jpg"
     if ch['kind'] == 'lineup' and photo.exists():
-        return portrait_from_photo(photo, ch), True
+        return portrait_from_photo(photo, ch), 'foto'
+    painted = SOURCE / 'portraits' / f"{ch['id']}.png"
+    if ch['kind'] == 'saint' and painted.exists():
+        return portrait_from_painting(painted), 'retrato pintado (Codex)'
     fn = {'santa-faustina': portrait_faustina, 'santa-teresa-de-calcuta': portrait_teresa,
           'sao-joao-paulo-ii': portrait_jp2, 'sao-francisco-de-assis': portrait_francis}.get(ch['id'])
-    im = fn() if fn else portrait_helmet(ch)
-    return outline(im), False
+    if fn:
+        return outline(fn()), 'procedural'
+    return portrait_helmet3d(ch), 'capacete 3D'
 
 
-# ---------------------------------------------------------------- race sprites 24x28 (seen from behind, slightly above)
-def driver_back(d, ch, ox, oy):
-    """Driver seen from behind: head/shoulders occupy ~12x14 above the kart."""
-    cid = ch['id']
-    if cid == 'santa-faustina':
-        d.ellipse([ox + 5, oy + 1, ox + 18, oy + 17], fill=C('white'))
-        d.rectangle([ox + 4, oy + 10, ox + 19, oy + 16], fill=C('w1'))
-        d.line([ox + 11, oy + 4, ox + 11, oy + 15], fill=C('w2'))
-    elif cid == 'santa-teresa-de-calcuta':
-        d.ellipse([ox + 5, oy + 1, ox + 18, oy + 17], fill=C('white'))
-        d.rectangle([ox + 4, oy + 10, ox + 19, oy + 16], fill=C('white'))
-        d.line([ox + 4, oy + 13, ox + 19, oy + 13], fill=C('blue1'))
-        d.line([ox + 4, oy + 15, ox + 19, oy + 15], fill=C('blue1'))
-    elif cid == 'sao-joao-paulo-ii':
-        d.rectangle([ox + 4, oy + 11, ox + 19, oy + 16], fill=C('white'))
-        d.ellipse([ox + 6, oy + 2, ox + 17, oy + 13], fill=C('gray1'))
-        d.ellipse([ox + 8, oy + 2, ox + 15, oy + 6], fill=C('white'))
-    elif cid == 'sao-francisco-de-assis':
-        d.rectangle([ox + 4, oy + 11, ox + 19, oy + 16], fill=C('brown1'))
-        d.ellipse([ox + 6, oy + 2, ox + 17, oy + 13], fill=C('hair2'))
-        d.ellipse([ox + 9, oy + 3, ox + 14, oy + 6], fill=C('skin2'))
-        d.polygon([(ox + 7, oy + 11), (ox + 16, oy + 11), (ox + 11, oy + 16)], fill=C('brown2'))   # hood
-    else:
-        kc, ac = ch['kartColor'], ch['accentColor']
-        d.rectangle([ox + 4, oy + 11, ox + 19, oy + 16], fill=hexrgb(kc) + (255,))
-        d.ellipse([ox + 6, oy + 1, ox + 17, oy + 13], fill=hexrgb(kc) + (255,))
-        d.rectangle([ox + 11, oy + 1, ox + 12, oy + 12], fill=hexrgb(ac) + (255,))
-
-
-def driver_front(d, ch, ox, oy):
-    cid = ch['id']
-    if ch['kind'] == 'lineup':
-        driver_back(d, ch, ox, oy)
-        d.rectangle([ox + 8, oy + 6, ox + 15, oy + 9], fill=C('visor'))
-        return
-    hood = {'santa-faustina': 'white', 'santa-teresa-de-calcuta': 'white', 'sao-joao-paulo-ii': 'gray1', 'sao-francisco-de-assis': 'hair2'}[cid]
-    body = {'santa-faustina': 'w1', 'santa-teresa-de-calcuta': 'white', 'sao-joao-paulo-ii': 'white', 'sao-francisco-de-assis': 'brown1'}[cid]
-    d.rectangle([ox + 4, oy + 11, ox + 19, oy + 16], fill=C(body))
-    d.ellipse([ox + 5, oy + 1, ox + 18, oy + 15], fill=C(hood))
-    d.ellipse([ox + 8, oy + 4, ox + 15, oy + 12], fill=C('skin1'))
-    d.point((ox + 10, oy + 7), fill=C('eye'))
-    d.point((ox + 13, oy + 7), fill=C('eye'))
-    if cid == 'santa-teresa-de-calcuta':
-        d.arc([ox + 6, oy + 2, ox + 17, oy + 14], 180, 360, fill=C('blue1'))
-    if cid == 'sao-joao-paulo-ii':
-        d.ellipse([ox + 8, oy + 1, ox + 15, oy + 4], fill=C('white'))
-
-
-def kart_back(d, ch, skew=0):
-    kc, ac = hexrgb(ch['kartColor']) + (255,), hexrgb(ch['accentColor']) + (255,)
-    dark = hexrgb(shade(ch['kartColor'], 0.65)) + (255,)
-    # rear wheels
-    d.rectangle([0 + skew, 19, 4 + skew, 27], fill=C('tire'))
-    d.rectangle([19 + skew, 19, 23 + skew, 27], fill=C('tire'))
-    d.line([1 + skew, 21, 3 + skew, 21], fill=C('tire2'))
-    d.line([20 + skew, 21, 22 + skew, 21], fill=C('tire2'))
-    # body
-    d.polygon([(4 + skew * 2, 15), (19 + skew * 2, 15), (21 + skew, 25), (2 + skew, 25)], fill=kc)
-    d.rectangle([3 + skew, 22, 20 + skew, 25], fill=dark)
-    d.rectangle([8 + skew, 19, 15 + skew, 21], fill=ac)                # number plate
-    d.rectangle([5 + skew, 26, 7 + skew, 27], fill=C('metal2'))        # exhausts
-    d.rectangle([16 + skew, 26, 18 + skew, 27], fill=C('metal2'))
-    d.line([4 + skew * 2, 15, 19 + skew * 2, 15], fill=C('metal'))
-
-
+# ---------------------------------------------------------------- corrida 30x32 e pódio 48x64 (renderizados em 3D)
 def race_frame(ch, mode):
-    im = new(24, 28)
-    d = ImageDraw.Draw(im)
-    if mode in ('c', 'l', 'r'):
-        skew = {'c': 0, 'l': -1, 'r': 1}[mode]
-        driver_back(d, ch, skew, 0)
-        kart_back(d, ch, skew)
-    elif mode == 'spin1' or mode == 'spin3':
-        kc = hexrgb(ch['kartColor']) + (255,)
-        driver_back(d, ch, 0, 1)
-        d.rounded_rectangle([1, 17, 22, 24], radius=2, fill=kc)              # side view
-        d.ellipse([1, 21, 7, 27], fill=C('tire'))
-        d.ellipse([16, 21, 22, 27], fill=C('tire'))
-        d.rectangle([9, 18, 14, 20], fill=hexrgb(ch['accentColor']) + (255,))
-        if mode == 'spin3':
-            im = im.transpose(Image.FLIP_LEFT_RIGHT)
-    elif mode == 'spin2':
-        driver_front(d, ch, 0, 0)
-        kart_back(d, ch, 0)
-        d.rectangle([7, 16, 16, 18], fill=C('metal'))                        # front bumper
-    else:
-        driver_back(d, ch, 0, 0)
-        kart_back(d, ch, 0)
-    return outline(im)
+    return limit_colors(outline(pilots3d.race_sprite(ch, mode)), 16)
 
 
-# ---------------------------------------------------------------- podium 48x64 (4 celebration frames)
-def outfit_colors(ch):
-    return {'santa-faustina': ('w1', 'white'), 'santa-teresa-de-calcuta': ('white', 'blue1'),
-            'sao-joao-paulo-ii': ('white', 'gold'), 'sao-francisco-de-assis': ('brown1', 'rope')}.get(ch['id'])
-
-
-def podium_frame(ch, head, frame):
-    im = new(48, 64)
-    d = ImageDraw.Draw(im)
-    lift = 3 if frame == 2 else 0
-    oc = outfit_colors(ch)
-    if oc:
-        body, trim = C(oc[0]), C(oc[1])
-    else:
-        body, trim = hexrgb(ch['kartColor']) + (255,), hexrgb(ch['accentColor']) + (255,)
-    by = 34 - lift
-    d.polygon([(14, by), (34, by), (38, 60 - lift), (10, 60 - lift)], fill=body)        # robe / suit
-    if ch['id'] == 'santa-teresa-de-calcuta':
-        d.line([10, 57 - lift, 38, 57 - lift], fill=trim)
-        d.line([11, 55 - lift, 37, 55 - lift], fill=trim)
-    elif ch['id'] == 'sao-francisco-de-assis':
-        d.line([14, by + 8, 34, by + 8], fill=trim)
-        d.line([22, by + 8, 20, by + 18], fill=trim)
-    elif ch['id'] == 'sao-joao-paulo-ii':
-        d.rectangle([23, by + 4, 25, by + 10], fill=trim)
-        d.rectangle([21, by + 6, 27, by + 7], fill=trim)
-    else:
-        d.rectangle([22, by, 26, 60 - lift], fill=trim)
-    d.rectangle([16, 60 - lift, 21, 63 - lift], fill=C('hair1'))                       # feet
-    d.rectangle([27, 60 - lift, 32, 63 - lift], fill=C('hair1'))
-    # arms: 0 down, 1 both up, 2 jump with both up, 3 one arm waving
-    arm = body
-    hand = C('skin1')
-    if frame == 0:
-        d.rectangle([9, by + 2, 13, by + 16], fill=arm); d.rectangle([35, by + 2, 39, by + 16], fill=arm)
-        d.rectangle([9, by + 16, 13, by + 19], fill=hand); d.rectangle([35, by + 16, 39, by + 19], fill=hand)
-    elif frame in (1, 2):
-        d.polygon([(13, by + 2), (9, by + 2), (3, by - 12), (7, by - 13)], fill=arm)
-        d.polygon([(35, by + 2), (39, by + 2), (45, by - 12), (41, by - 13)], fill=arm)
-        d.rectangle([3, by - 16, 7, by - 12], fill=hand); d.rectangle([41, by - 16, 45, by - 12], fill=hand)
-    else:
-        d.rectangle([9, by + 2, 13, by + 16], fill=arm); d.rectangle([9, by + 16, 13, by + 19], fill=hand)
-        d.polygon([(35, by + 2), (39, by + 2), (45, by - 12), (41, by - 13)], fill=arm)
-        d.rectangle([41, by - 16, 45, by - 12], fill=hand)
-    hs = head.resize((32, 32), Image.NEAREST)
-    im.alpha_composite(hs, (8, 4 - lift))
-    return outline(limit_colors(im, 16))
+def podium_frame(ch, frame):
+    return limit_colors(outline(pilots3d.podium_sprite(ch, frame)), 16)
 
 
 # ---------------------------------------------------------------- items, hazards, decor
 def item_icon(kind):
-    im = new(16, 16)
-    d = ImageDraw.Draw(im)
-    if kind == 'turbo':
-        d.polygon([(8, 1), (12, 6), (12, 11), (4, 11), (4, 6)], fill=C('white'))
-        d.polygon([(8, 1), (12, 6), (4, 6)], fill=C('red'))
-        d.rectangle([7, 6, 9, 8], fill=C('cyan2'))
-        d.polygon([(3, 9), (5, 11), (3, 13)], fill=C('red')); d.polygon([(13, 9), (11, 11), (13, 13)], fill=C('red'))
-        d.polygon([(5, 12), (11, 12), (8, 15)], fill=C('flame2')); d.point((8, 13), fill=C('flame1'))
-    elif kind == 'shield':
-        d.ellipse([1, 1, 14, 14], fill=C('shield', 255)); d.ellipse([3, 3, 12, 12], fill=C('cyan2'))
-        d.ellipse([4, 4, 11, 11], fill=C('shield')); d.rectangle([4, 4, 6, 5], fill=C('white'))
-    elif kind == 'comet':
-        d.polygon([(1, 14), (8, 5), (11, 8)], fill=C('cyan2')); d.polygon([(3, 13), (9, 7), (10, 9)], fill=C('cyan'))
-        d.ellipse([8, 2, 14, 8], fill=C('white')); d.ellipse([9, 3, 13, 7], fill=C('cyan'))
-    elif kind == 'blackhole':
-        d.ellipse([0, 4, 15, 12], fill=C('purple1')); d.ellipse([3, 3, 12, 12], fill=C('purple2'))
-        d.ellipse([5, 5, 10, 10], fill=C('purple3')); d.point((11, 5), fill=C('white'))
-    elif kind == 'pulse':
-        for a in range(8):
-            ang = a * math.pi / 4
-            d.line([8 + math.cos(ang) * 4, 8 + math.sin(ang) * 4, 8 + math.cos(ang) * 7, 8 + math.sin(ang) * 7], fill=C('flame2'))
-        d.ellipse([4, 4, 11, 11], fill=C('gold')); d.rectangle([6, 6, 7, 7], fill=C('white'))
-    return outline(im)
+    return limit_colors(outline(props3d.icon(kind)), 16)
 
 
 def box(frame):
-    im = new(14, 14)
+    """Caixa de luz dourada girando (4 quadros). Contorno escuro e, por fora, um halo claro: fica visível de longe
+    em qualquer pista."""
+    im = new(20, 20)
+    im.alpha_composite(props3d.item_box(frame), (2, 2))
+    im = outline(im)
+    return limit_colors(outline(im, 'halo'), 16)
+
+
+def hint_finger():
+    """Mão com o indicador para cima e setas para os lados: dica de arrastar o dedo (tela de título/seleção)."""
+    im = new(24, 22)
     d = ImageDraw.Draw(im)
-    d.rectangle([1, 1, 12, 12], fill=C('gold' if frame == 0 else 'flame1'))
-    d.rectangle([2, 2, 11, 11], fill=C('white' if frame else 'gold'))
-    d.rectangle([3, 3, 10, 10], fill=C('gold2'))
-    # four-pointed sparkle (light)
-    d.line([6, 4, 6, 9], fill=C('white')); d.line([7, 4, 7, 9], fill=C('white'))
-    d.line([4, 6, 9, 6], fill=C('white')); d.line([4, 7, 9, 7], fill=C('white'))
-    return outline(im)
+    sk, sk2, sk3 = C('skin1'), C('skin2'), C('skin3')
+    d.rounded_rectangle([10, 1, 13, 12], radius=1, fill=sk)          # indicador
+    d.line([13, 3, 13, 11], fill=sk2)
+    d.rectangle([11, 2, 12, 3], fill=C('white'))                       # unha
+    d.rounded_rectangle([7, 9, 17, 19], radius=3, fill=sk)            # palma e dedos dobrados
+    d.line([8, 13, 16, 13], fill=sk2); d.line([8, 16, 16, 16], fill=sk2)
+    d.line([17, 10, 17, 18], fill=sk3); d.line([9, 19, 16, 19], fill=sk3)
+    d.rounded_rectangle([5, 10, 8, 15], radius=1, fill=sk)            # polegar
+    d.line([5, 14, 7, 14], fill=sk2)
+    d.rectangle([8, 20, 16, 21], fill=C('cyan2'))                      # punho
+    for sx in (-1, 1):                                                 # setas de arrastar
+        x0 = 3 if sx < 0 else 20
+        d.polygon([(x0, 5), (x0 - 2 * sx, 3), (x0 - 2 * sx, 7)], fill=C('gold'))
+        d.line([x0 - 2 * sx, 5, x0 - 4 * sx, 5], fill=C('gold'))
+    return limit_colors(outline(im), 16)
 
 
 def comet(frame):
-    im = new(10, 14)
+    """Cometa lançado: núcleo branco-ciano com cauda que pisca (aponta para a frente, cauda para a câmera)."""
+    im = new(12, 16)
     d = ImageDraw.Draw(im)
-    d.polygon([(5, 13), (2, 6), (8, 6)], fill=C('cyan2' if frame else 'cyan'))
-    d.ellipse([2, 1, 8, 7], fill=C('white')); d.ellipse([3, 2, 7, 6], fill=C('cyan'))
+    tail = 15 if frame else 13
+    d.polygon([(6, tail), (2, 7), (10, 7)], fill=C('cyan2'))
+    d.polygon([(6, tail - 2), (4, 8), (8, 8)], fill=C('cyan'))
+    d.line([6, 8, 6, tail - 3], fill=C('white'))
+    d.ellipse([2, 1, 10, 9], fill=C('cyan'))
+    d.ellipse([3, 2, 9, 8], fill=C('white'))
+    d.point((4, 3), fill=C('cyan'))
     return outline(im)
 
 
 def hole(frame):
-    im = new(20, 12)
-    d = ImageDraw.Draw(im)
-    d.ellipse([0, 1, 19, 11], fill=C('purple1')); d.ellipse([3, 2, 16, 10], fill=C('purple2')); d.ellipse([6, 3, 13, 9], fill=C('purple3'))
-    for i in range(4):
-        a = i * math.pi / 2 + frame * math.pi / 4
-        d.point((int(10 + math.cos(a) * 7), int(6 + math.sin(a) * 3)), fill=C('pink'))
+    """Mini buraco negro no chão: disco em espiral (4 quadros girando)."""
+    im = new(22, 13)
+    px = im.load()
+    cols = [C('purple3'), C('purple2'), C('purple1'), C('pink'), C('white')]
+    for y in range(13):
+        for x in range(22):
+            dx, dy = (x - 10.5) / 10.5, (y - 6) / 6
+            r = math.hypot(dx, dy)
+            if r > 1:
+                continue
+            ang = math.atan2(dy, dx)
+            sw = math.sin(ang * 2 + r * 7 - frame * math.pi / 2)
+            if r < 0.32:
+                c = 0
+            elif r < 0.55:
+                c = 1 if sw < 0.5 else 2
+            else:
+                c = 2 if sw < 0.2 else (3 if sw < 0.85 else 4)
+            px[x, y] = cols[c]
     return outline(im)
 
 
 def asteroid(frame):
-    im = new(18, 18)
-    d = ImageDraw.Draw(im)
-    d.polygon([(4, 1), (12, 0), (17, 6), (16, 14), (9, 17), (2, 15), (0, 7)], fill=C('rock1'))
-    d.polygon([(9, 17), (16, 14), (17, 8), (12, 12)], fill=C('rock2'))
-    d.ellipse([4, 4, 8, 7], fill=C('rock2')); d.ellipse([10, 9, 13, 12], fill=C('rock3')); d.point((5, 3), fill=C('skin2'))
-    im = outline(im)
-    return im.transpose(Image.FLIP_LEFT_RIGHT) if frame else im
+    return limit_colors(outline(props3d.asteroid(frame)), 16)
 
 
 def shield_bubble():
-    im = new(30, 30)
+    im = new(36, 36)
     d = ImageDraw.Draw(im)
-    d.ellipse([0, 0, 29, 29], outline=C('shield', 230), width=2)
-    d.ellipse([3, 3, 26, 26], fill=C('shield', 50))
-    d.arc([5, 4, 20, 18], 200, 280, fill=C('white', 230), width=2)
+    d.ellipse([0, 0, 35, 35], outline=C('shield', 230), width=2)
+    d.ellipse([2, 2, 33, 33], outline=C('cyan2', 120), width=1)
+    d.ellipse([4, 4, 31, 31], fill=C('shield', 46))
+    d.arc([6, 5, 24, 22], 200, 280, fill=C('white', 235), width=2)
+    d.point((27, 9), fill=C('white', 235))
     return im
 
 
 def flame(frame):
-    im = new(10, 8)
+    """Chamas do turbo saindo dos dois escapamentos (desenhadas por cima do kart, para baixo)."""
+    im = new(12, 10)
     d = ImageDraw.Draw(im)
-    h = 7 if frame else 5
-    for x0 in (1, 6):
-        d.polygon([(x0, 0), (x0 + 3, 0), (x0 + 1, h)], fill=C('flame2'))
+    h = 9 if frame else 6
+    for x0 in (1, 7):
+        d.polygon([(x0, 0), (x0 + 3, 0), (x0 + 2, h), (x0 + 1, h)], fill=C('flame2'))
         d.line([x0 + 1, 0, x0 + 1, h - 2], fill=C('flame1'))
+        d.line([x0 + 2, 0, x0 + 2, h - 3], fill=C('flame1'))
+        d.point((x0 + 1, 0), fill=C('white'))
+        d.point((x0 + 2, 0), fill=C('white'))
     return im
 
 
@@ -501,8 +446,10 @@ def crown():
     im = new(16, 12)
     d = ImageDraw.Draw(im)
     d.polygon([(1, 4), (4, 7), (8, 1), (12, 7), (15, 4), (14, 11), (2, 11)], fill=C('gold'))
+    d.polygon([(8, 3), (11, 7), (13, 6), (13, 9), (8, 9)], fill=C('gold2'))
     d.rectangle([2, 9, 13, 10], fill=C('gold2'))
     d.point((8, 6), fill=C('red')); d.point((4, 9), fill=C('cyan')); d.point((12, 9), fill=C('cyan'))
+    d.point((5, 7), fill=C('white')); d.point((8, 2), fill=C('white'))
     return outline(im)
 
 
@@ -510,9 +457,10 @@ def trophy():
     im = new(16, 16)
     d = ImageDraw.Draw(im)
     d.rectangle([4, 1, 11, 7], fill=C('gold')); d.ellipse([4, 4, 11, 10], fill=C('gold'))
+    d.rectangle([9, 1, 11, 8], fill=C('gold2'))
     d.arc([0, 2, 6, 8], 90, 270, fill=C('gold2')); d.arc([9, 2, 15, 8], 270, 90, fill=C('gold2'))
     d.rectangle([7, 10, 8, 12], fill=C('gold2')); d.rectangle([4, 13, 11, 15], fill=C('brown2'))
-    d.point((6, 3), fill=C('white'))
+    d.line([5, 2, 5, 6], fill=C('white'))
     return outline(im)
 
 
@@ -541,19 +489,11 @@ def tile_dust():
 
 
 def deco(phase_id, k):
-    if phase_id == 'orbita' and k == 0:      # blue planet with a ring
-        im = new(56, 40); d = ImageDraw.Draw(im)
-        d.ellipse([12, 4, 44, 36], fill=C('blue1')); d.ellipse([16, 6, 40, 30], fill=hexrgb('#4fa3e0') + (255,))
-        d.ellipse([18, 12, 26, 18], fill=C('green')); d.ellipse([30, 20, 38, 26], fill=C('green')); d.ellipse([20, 8, 24, 10], fill=C('white'))
-        d.arc([0, 14, 55, 30], 340, 200, fill=C('w2'), width=2)
-        return outline(im)
-    if phase_id == 'orbita':                 # satellite
-        im = new(22, 10); d = ImageDraw.Draw(im)
-        d.rectangle([0, 3, 7, 6], fill=C('blue2')); d.rectangle([14, 3, 21, 6], fill=C('blue2'))
-        d.line([1, 4, 6, 4], fill=C('cyan2')); d.line([15, 4, 20, 4], fill=C('cyan2'))
-        d.rectangle([8, 2, 13, 7], fill=C('metal')); d.line([11, 0, 11, 2], fill=C('metal2'))
-        return outline(im)
-    if phase_id == 'nebulosa' and k == 0:    # pink nebula cloud (dithered)
+    if phase_id == 'orbita' and k == 0:      # planeta gasoso com anel
+        return limit_colors(outline(props3d.ringed_planet()), 16)
+    if phase_id == 'orbita':                 # satélite
+        return limit_colors(outline(props3d.satellite()), 16)
+    if phase_id == 'nebulosa' and k == 0:    # nuvem rosa (pontilhada)
         im = new(72, 40); px = im.load(); rnd = random.Random(3)
         for y in range(40):
             for x in range(72):
@@ -562,22 +502,39 @@ def deco(phase_id, k):
                 elif v > 0.5 and (x + y) % 2 == 0: px[x, y] = C('purple1', 160)
                 elif v > 0.35 and (x % 2 == 0 and y % 2 == 0): px[x, y] = C('purple2', 140)
         return im
-    if phase_id == 'nebulosa':               # small star cluster
+    if phase_id == 'nebulosa':               # aglomerado de estrelas
         im = new(16, 16); d = ImageDraw.Draw(im)
         for (x, y) in ((3, 4), (10, 2), (8, 9), (13, 12), (2, 13)):
             d.point((x, y), fill=C('white')); d.point((x + 1, y), fill=C('pink'))
+        d.line([8, 7, 8, 11], fill=C('pink')); d.line([6, 9, 10, 9], fill=C('pink')); d.point((8, 9), fill=C('white'))
         return im
-    if phase_id == 'asteroides' and k == 0:  # red giant
-        im = new(48, 48); d = ImageDraw.Draw(im)
-        d.ellipse([2, 2, 45, 45], fill=hexrgb('#c8401a') + (255,)); d.ellipse([6, 4, 40, 36], fill=C('flame2'))
-        d.ellipse([10, 8, 22, 16], fill=C('flame1'))
-        return outline(im)
-    im = new(14, 12); d = ImageDraw.Draw(im)  # far rock
-    d.polygon([(2, 2), (10, 0), (13, 6), (9, 11), (1, 9)], fill=C('rock2')); d.point((5, 4), fill=C('rock1'))
-    return outline(im)
+    if phase_id == 'asteroides' and k == 0:  # asteroide grande ao longe
+        return limit_colors(outline(props3d.big_rock()), 16)
+    return limit_colors(outline(props3d.asteroid(1, 14, 7.0, (5.6, 4.6, 5.0))), 16)   # rocha pequena
+
+
+def background_from_source(path, W=180, H=320, blend=24, colors=40):
+    """Fonte pintada -> 180x320 que emenda na horizontal: reduz para (W+blend)xH e funde a borda esquerda com a
+    faixa logo depois da direita (assim a coluna 0 continua a coluna W-1). Depois limita a paleta, sem pontilhado."""
+    src = Image.open(path).convert('RGB').resize((W + blend, H), Image.BOX)
+    a = np.asarray(src).astype(np.float32)
+    out = a[:, :W].copy()
+    for x in range(blend):
+        t = x / blend
+        out[:, x] = a[:, x] * t + a[:, x + W] * (1 - t)
+    # faixa de cima um pouco mais escura: o HUD (posição, tempo, barra) fica legível sobre qualquer fundo
+    top = 30
+    for y in range(top):
+        out[y] *= 0.55 + 0.45 * (y / top)
+    im = Image.fromarray(np.clip(out, 0, 255).astype(np.uint8), 'RGB')
+    im = im.quantize(colors=colors, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE).convert('RGBA')
+    return im
 
 
 def background(phase):
+    src = SOURCE / 'backgrounds' / f"bg-{phase['id']}.png"
+    if src.exists():
+        return background_from_source(src)
     W, H = 180, 320
     p = phase['palette']
     s1, s2 = hexrgb(p['space']), hexrgb(p['space2'])
@@ -648,32 +605,34 @@ def main():
     frames = {}
     report = []
     for ch in chars:
-        head, from_photo = portrait(ch)
-        head = limit_colors(head, 16)
-        frames[f"portrait_{ch['id']}"] = head
-        modes = {'c': 'c', 'l': 'l', 'r': 'r', 'spin0': 'c', 'spin1': 'spin1', 'spin2': 'spin2', 'spin3': 'spin3'}
-        for name, mode in modes.items():
-            frames[f"kart_{ch['id']}_{name}"] = limit_colors(race_frame(ch, mode), 16)
+        head, origin = portrait(ch)
+        frames[f"portrait_{ch['id']}"] = limit_colors(head, 16)
+        for name in ('c', 'l', 'r', 'spin0', 'spin1', 'spin2', 'spin3'):
+            frames[f"kart_{ch['id']}_{name}"] = race_frame(ch, name)
         for f in range(4):
-            frames[f"podium_{ch['id']}_{f}"] = podium_frame(ch, head, f)
+            frames[f"podium_{ch['id']}_{f}"] = podium_frame(ch, f)
         used = max(count_colors(frames[k]) for k in frames if ch['id'] in k)
-        report.append(f"  {ch['id']:26s} {'foto' if from_photo else 'arte original'}, até {used} cores por sprite")
+        report.append(f"  {ch['id']:26s} retrato: {origin}, até {used} cores por sprite")
     for k in ('turbo', 'shield', 'comet', 'blackhole', 'pulse'):
         frames[f'item_{k}'] = item_icon(k)
-    for f in (0, 1):
+    for f in range(4):
         frames[f'box_{f}'] = box(f)
-        frames[f'comet_{f}'] = comet(f)
         frames[f'hole_{f}'] = hole(f)
         frames[f'asteroid_{f}'] = asteroid(f)
+    for f in (0, 1):
+        frames[f'comet_{f}'] = comet(f)
         frames[f'flame_{f}'] = flame(f)
     frames['shield'] = shield_bubble()
     frames['crown'] = crown()
     frames['trophy'] = trophy()
+    frames['hint-finger'] = hint_finger()
     frames['tile_dust'] = tile_dust()
     for i, ph in enumerate(phases):
         frames[f"tile_road_{ph['id']}"] = tile_road(ph, i + 1)
         frames[f"deco_{ph['id']}_0"] = deco(ph['id'], 0)
         frames[f"deco_{ph['id']}_1"] = deco(ph['id'], 1)
+    worst = max((count_colors(im), n) for n, im in frames.items() if not n.startswith(('tile_', 'deco_nebulosa', 'shield')))
+    assert worst[0] <= 16, worst
     OUT.mkdir(parents=True, exist_ok=True)
     atlas, meta = pack(frames)
     atlas.save(OUT / 'atlas.png', optimize=True)
@@ -682,10 +641,12 @@ def main():
                                                 'frames': meta}, indent=0, sort_keys=True))
     for ph in phases:
         background(ph).save(OUT / f"bg-{ph['id']}.png", optimize=True)
-    icon = new(64, 64)
-    icon.alpha_composite(frames['kart_sao-joao-paulo-ii_c'].resize((48, 56), Image.NEAREST), (8, 4))
+    podio = {'id': 'podio', 'palette': {'space': '#0B1033', 'space2': '#3a2a7a', 'accent': '#ffd23f'}}
+    background(podio).save(OUT / 'bg-podio.png', optimize=True)
+    jp = next((c for c in chars if c['id'] == 'sao-joao-paulo-ii'), chars[0])
+    icon = limit_colors(outline(pilots3d.icon_kart(jp)), 16)
     icon.save(OUT / 'icon.png')
-    print(f'atlas {atlas.size[0]}x{atlas.size[1]}, {len(frames)} quadros')
+    print(f'atlas {atlas.size[0]}x{atlas.size[1]}, {len(frames)} quadros, máximo {worst[0]} cores ({worst[1]})')
     print('\n'.join(report))
 
 

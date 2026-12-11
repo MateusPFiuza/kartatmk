@@ -5,3 +5,4 @@ tests/e2e/output/
 .env.*
 config.local.js
 .claude/worktrees/
+__pycache__/
