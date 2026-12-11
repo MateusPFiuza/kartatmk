@@ -4,7 +4,8 @@ import { loadData } from './load-data.mjs';
 import { createRng } from '../src/games/corrida-atomika/engine/rng.js';
 import { pickRoster, phasePhysics } from '../src/games/corrida-atomika/engine/championship.js';
 import { buildTrack } from '../src/games/corrida-atomika/engine/track.js';
-import { createRace, stepRace, raceResults, DONE } from '../src/games/corrida-atomika/engine/race.js';
+import { createRace, stepRace, raceResults, DONE, RUNNING } from '../src/games/corrida-atomika/engine/race.js';
+import { aiControl, aiUseItem } from '../src/games/corrida-atomika/engine/ai.js';
 
 export function runBalance(data, racesPerPhase = 300, seed = 2026, only = null) {
   const rng = createRng(seed);
@@ -32,9 +33,81 @@ export function runBalance(data, racesPerPhase = 300, seed = 2026, only = null) 
   return report;
 }
 
+// Simulated human players: the player kart is driven by the CPU logic with a weaker or stronger skill profile plus
+// steering noise (a shaky thumb). Used to tune difficulty: Órbita easy to win, Nebulosa medium, Asteroides hard.
+export const PLAYER_PROFILES = {
+  iniciante: { steerGain: 1.6, reaction: 3.5, laneSpread: 0.3, lineSkill: 0, hazardSkill: 0.3, boxSeek: 0.15, itemUse: 0.5, startBoostChance: 0, noise: 0.45 },
+  medio: { steerGain: 2.5, reaction: 6, laneSpread: 0.3, lineSkill: 0.4, hazardSkill: 0.6, boxSeek: 0.4, itemUse: 0.8, startBoostChance: 0.3, noise: 0.2 },
+  bom: { steerGain: 3.6, reaction: 11, laneSpread: 0.2, lineSkill: 0.85, hazardSkill: 0.9, boxSeek: 0.8, itemUse: 1, startBoostChance: 0.9, noise: 0.06 },
+};
+
+export function runPlayerSim(data, profileName, racesPerPhase = 100, seed = 7) {
+  const prof = PLAYER_PROFILES[profileName];
+  const rng = createRng(seed), noiseRng = createRng(seed * 31 + 5);
+  const enabled = data.characters.filter((c) => c.enabled !== false);
+  const report = [];
+  const inp = { steer: 0, useItem: false };
+  for (const phase of data.phases.phases) {
+    let wins = 0, podium = 0, posSum = 0, winTime = 0, playerTime = 0, hits = 0, offTrack = 0, steps = 0;
+    for (let r = 0; r < racesPerPhase; r++) {
+      const me = enabled[r % enabled.length];
+      const roster = pickRoster(data.characters, me.id, rng);
+      const race = createRace({ phase, track: buildTrack(phase), roster, playerIndex: roster.length - 1, physics: phasePhysics(data, phase),
+        cpuSkill: data.phases.cpuSkills[phase.cpuSkill], itemsCfg: data.items, rng });
+      const k = race.karts[race.playerIndex];
+      if (noiseRng.next() < prof.startBoostChance) race.countdown = Math.min(race.countdown, 3);
+      let tapped = false, noise = 0;
+      while (race.state !== DONE) {
+        inp.steer = 0; inp.useItem = false;
+        if (race.state !== RUNNING) {
+          if (!tapped && race.countdown < 0.2 && noiseRng.next() < prof.startBoostChance) { race.karts[race.playerIndex].startTapped = false; tapStartSafe(race); tapped = true; }
+          else if (!tapped && race.countdown < 0.2) tapped = true;
+        } else if (!k.finished) {
+          aiControl(race, k, 1 / 60, prof);
+          noise += (-noise * 1.5 + (noiseRng.next() - 0.5) * 6) / 60;   // Ornstein-Uhlenbeck wobble
+          inp.steer = Math.max(-1, Math.min(1, k.steer + noise * prof.noise));
+          if (k.item) { k.isPlayer = false; aiUseItem(race, k, 1 / 60, prof); k.isPlayer = true; }
+          steps++; if (k.offTrack) offTrack++;
+        }
+        stepRace(race, 1 / 60, inp);
+        for (let e = 0; e < race.eventCount; e++) if (race.events[e].type === 'hit' && race.events[e].k === k.i) hits++;
+        race.eventCount = 0;
+        if (k.finished && race.finishedCount < race.karts.length && race.t > k.finishTime + 12) break;
+      }
+      const res = raceResults(race);
+      const mine = res.find((x) => x.isPlayer);
+      posSum += mine.position; if (mine.position === 1) wins++; if (mine.position <= 3) podium++;
+      winTime += res[0].time; playerTime += mine.time;
+    }
+    report.push({ phase: phase.id, profile: profileName, winPct: 100 * wins / racesPerPhase, podiumPct: 100 * podium / racesPerPhase,
+      meanPos: posSum / racesPerPhase, winnerTime: winTime / racesPerPhase, playerTime: playerTime / racesPerPhase,
+      hitsPerRace: hits / racesPerPhase, offTrackPct: 100 * offTrack / Math.max(1, steps) });
+  }
+  return report;
+}
+
+function tapStartSafe(race) {
+  const k = race.karts[race.playerIndex];
+  if (race.countdown <= race.physics.startWindowSeconds) k.boostT = -1;
+  k.startTapped = true;
+}
+
 if (import.meta.url === `file://${process.argv[1]}`) {
   const n = Number(process.argv[2]) || 300;
-  const report = runBalance(loadData(), n);
+  const pIdx = process.argv.indexOf('--player');
+  if (pIdx > 0) {
+    const names = process.argv[pIdx + 1] ? process.argv[pIdx + 1].split(',') : Object.keys(PLAYER_PROFILES);
+    for (const name of names) {
+      const sIdx = process.argv.indexOf('--seed');
+      for (const p of runPlayerSim(loadData(), name, Number(process.argv[2]) || 90, sIdx > 0 ? Number(process.argv[sIdx + 1]) : 7)) {
+        console.log(`${name.padEnd(9)} ${p.phase.padEnd(10)} vitória ${p.winPct.toFixed(0).padStart(3)}%  pódio ${p.podiumPct.toFixed(0).padStart(3)}%  posição ${p.meanPos.toFixed(2)}  vencedor ${p.winnerTime.toFixed(1)} s  jogador ${p.playerTime.toFixed(1)} s  batidas ${p.hitsPerRace.toFixed(1)}  fora ${p.offTrackPct.toFixed(1)}%`);
+      }
+    }
+    process.exit(0);
+  }
+  const sIdx = process.argv.indexOf('--seed');
+  const seed = sIdx > 0 ? Number(process.argv[sIdx + 1]) : 2026;
+  const report = runBalance(loadData(), n, seed);
   if (process.argv.includes('--json')) console.log(JSON.stringify(report, null, 1));
   else for (const p of report) {
     console.log(`\n${p.phase}: média geral ${p.overall.toFixed(2)}, tempo do vencedor ${p.winnerTime.toFixed(1)} s, tempo médio ${p.avgTime.toFixed(1)} s ${p.ok ? 'OK' : 'FORA'}`);

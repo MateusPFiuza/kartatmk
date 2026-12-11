@@ -9,7 +9,8 @@ import { playwright } from './pw.mjs';
 const OUT = fileURLToPath(new URL('./output/', import.meta.url));
 mkdirSync(OUT, { recursive: true });
 const { chromium, devices } = await playwright();
-const server = await serve(8124);
+const PORT = Number(process.env.E2E_PORT) || 8124;
+const server = await serve(PORT);
 const browser = await chromium.launch();
 const ctx = await browser.newContext({ ...devices['Pixel 5'] });
 const page = await ctx.newPage();
@@ -24,7 +25,7 @@ const shot = async (name) => { await page.waitForTimeout(250); await page.screen
 const visible = (id, timeout = 15000) => page.waitForSelector(`#scr-${id}:not([hidden])`, { timeout });
 
 try {
-  await page.goto('http://127.0.0.1:8124/?autopilot=1&speed=8&seed=11');
+  await page.goto(`http://127.0.0.1:${PORT}/?autopilot=1&speed=8&seed=11`);
   await visible('title'); await page.waitForTimeout(600); await shot('titulo');
   await page.click('[data-act=play]'); await visible('select');
   await page.click('.slot[data-id="thayna-azevedo"]'); await shot('selecao');

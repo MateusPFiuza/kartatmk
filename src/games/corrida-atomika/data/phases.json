@@ -11,11 +11,16 @@
   "bumpSpeedLoss": 0.04,
   "hitInvulnSeconds": 0.6,
   "startBoostSeconds": 1.1,
-  "startWindowSeconds": 0.35,
+  "startWindowSeconds": 0.45,
+  "startLateSeconds": 0.15,
   "boostPadSeconds": 0.9,
   "rubberBandMax": 0.08,
   "rubberBandRange": 600,
   "gripFactor": 0.11,
+  "turboGripShare": 0.5,
+  "insideLine": 1,
+  "hazardForgive": 3,
+  "playerDriftAssist": 0,
   "accelFalloff": 0.8,
   "formulas": {
    "speed": [
@@ -169,6 +174,25 @@
     "boost": "#FFD23F",
     "dust": "#9B5DE5",
     "accent": "#4FC3F7"
+   },
+   "physics": {
+    "playerDriftAssist": 0.35,
+    "offTrackFactor": 0.6,
+    "rubberAheadMax": 0.12,
+    "formulas": {
+     "control": [
+      0.98,
+      0.025
+     ],
+     "retain": [
+      0.42,
+      0.08
+     ],
+     "stun": [
+      1.25,
+      -0.13
+     ]
+    }
    }
   },
   {
@@ -383,6 +407,7 @@
    },
    "physics": {
     "gripFactor": 0.2,
+    "rubberAheadMax": 0.15,
     "formulas": {
      "retain": [
       0.45,
@@ -391,6 +416,14 @@
      "stun": [
       1.2,
       -0.12
+     ],
+     "control": [
+      0.985,
+      0.025
+     ],
+     "accel": [
+      0.82,
+      0.095
      ]
     }
    }
@@ -476,6 +509,14 @@
      "curve": 0
     },
     {
+     "len": 400,
+     "curve": -8
+    },
+    {
+     "len": 400,
+     "curve": 8
+    },
+    {
      "len": 1800,
      "curve": 0
     }
@@ -495,31 +536,31 @@
      "len": 60
     },
     {
-     "d": 11800,
+     "d": 12600,
      "x": -0.5,
      "w": 26,
      "len": 50
     },
     {
-     "d": 12100,
+     "d": 12900,
      "x": 0.5,
      "w": 26,
      "len": 50
     },
     {
-     "d": 12400,
+     "d": 13200,
      "x": -0.5,
      "w": 26,
      "len": 50
     },
     {
-     "d": 12700,
+     "d": 13500,
      "x": 0.5,
      "w": 26,
      "len": 50
     },
     {
-     "d": 13000,
+     "d": 13800,
      "x": -0.5,
      "w": 26,
      "len": 50
@@ -603,12 +644,12 @@
     3700,
     6400,
     9100,
-    11650,
-    11950,
-    12250,
-    12550,
-    12850,
-    13150
+    12450,
+    12750,
+    13050,
+    13350,
+    13650,
+    13950
    ],
    "palette": {
     "space": "#2A0B06",
@@ -625,14 +666,19 @@
    },
    "physics": {
     "gripFactor": 0.25,
+    "rubberAheadMax": 0.1,
     "formulas": {
      "retain": [
-      0.57,
-      0.035
+      0.6,
+      0.025
      ],
      "stun": [
-      1,
-      -0.06
+      0.95,
+      -0.045
+     ],
+     "accel": [
+      0.82,
+      0.095
      ]
     }
    }

@@ -3,8 +3,11 @@
 import { curvAt, halfAt } from './track.js';
 import { useItem } from './race.js';
 
-export function aiControl(race, k, dt) {
-  const tr = race.track, S = race.skill, rng = race.rng, ai = k.ai;
+/** Item timing used by the optional "item automático" for the human player. */
+export const AUTO_ITEM_SKILL = Object.freeze({ itemUse: 1 });
+
+export function aiControl(race, k, dt, S = race.skill) {
+  const tr = race.track, rng = race.rng, ai = k.ai;
   if (k.stunT > 0) { ai.steer = 0; k.steer = 0; return; }
   const half = halfAt(tr, k.d);
 
@@ -68,9 +71,9 @@ function avoid(target, hx, clear, half, skill) {
   return target + (dest - target) * skill;
 }
 
-export function aiUseItem(race, k, dt) {
+export function aiUseItem(race, k, dt, S = race.skill) {
   if (!k.item || k.stunT > 0) return;
-  const ai = k.ai, S = race.skill;
+  const ai = k.ai;
   ai.itemT += dt;
   if (ai.itemT < 0.6 / Math.max(0.2, S.itemUse)) return;
   let use = false;
