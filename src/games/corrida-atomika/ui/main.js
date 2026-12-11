@@ -153,6 +153,7 @@ function tutUpdate(dt) {
     case 'start':
       if (race.state === COUNTDOWN) {
         if (me.startTapped && race.countdown > win) setTip('Cedo demais! Na próxima, espere aparecer <b>AGORA</b>.');
+        else if (!me.startTapped && me.startTries > 0 && race.countdown > win) setTip('Cedo! Você tem mais uma chance: espere o <b>AGORA</b>.');
         else if (me.startTapped) setTip('Boa! Agora espere o <b>VAI</b>.');
         else if (race.countdown <= win) setTip('TOQUE AGORA!', { now: true });
         else setTip('<b>Largada turbo:</b> espere e toque na tela quando aparecer <b>AGORA</b>.');
@@ -178,7 +179,7 @@ function tutUpdate(dt) {
     case 'item':
       renderer.setMarker(null);
       if (!me.item) { toast('Muito bem! Agora é com você.', 'good', 2); tutEnd(); break; }
-      setTip('Toque no <b>botão amarelo</b> para usar o item.', { arrow: true });
+      setTip('Toque no <b>botão amarelo</b> ou dê um toque rápido na tela para usar o item.', { arrow: true });
       if (tut.t > 10) tutEnd();
       break;
     default: break;
@@ -273,6 +274,7 @@ function showStandings() {
 
 function showPodium() {
   const list = standingsList(champ);
+  podium.showTitle(true);
   podium.start(list.slice(0, 3).map((s) => ({ char: charById(s.charId), points: s.points })));
   const myPos = list.findIndex((s) => s.charId === champ.playerId) + 1;
   const me = list[myPos - 1];
@@ -304,6 +306,7 @@ async function showRanking(from) {
   }
   $('#rank-table').replaceChildren();
   setNote('Carregando o ranking…');
+  podium.showTitle(false);   // o título do pódio não aparece atrás do ranking
   show('ranking');
   await fillRanking();
 }
