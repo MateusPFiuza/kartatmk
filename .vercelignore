@@ -1,0 +1,6 @@
+tests/
+tools/
+supabase/
+docs/
+assets/source/
+node_modules/

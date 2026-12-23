@@ -1,0 +1,18 @@
+{
+  "_comment": "Pesos relativos por faixa de posição. O Pulso Solar só sai a partir de minPosition, mesmo que o peso esteja preenchido em outra faixa.",
+  "boxRespawnSeconds": 5,
+  "items": {
+    "turbo": { "name": "Turbo Foguete", "durationSeconds": 1.6, "speedBonus": 0.35 },
+    "shield": { "name": "Escudo de Luz", "durationSeconds": 8 },
+    "comet": { "name": "Cometa", "speed": 170, "lifetimeSeconds": 2.6, "homing": 55, "stunSeconds": 1.0, "range": 260 },
+    "blackhole": { "name": "Mini Buraco Negro", "lifetimeSeconds": 15, "dropDistance": 22, "radius": 9 },
+    "pulse": { "name": "Pulso Solar", "durationSeconds": 2, "speedPenalty": 0.25, "minPosition": 6 }
+  },
+  "brackets": [
+    { "from": 1, "to": 1, "weights": { "turbo": 10, "shield": 45, "comet": 10, "blackhole": 35, "pulse": 0 } },
+    { "from": 2, "to": 3, "weights": { "turbo": 20, "shield": 30, "comet": 25, "blackhole": 25, "pulse": 0 } },
+    { "from": 4, "to": 5, "weights": { "turbo": 35, "shield": 15, "comet": 35, "blackhole": 15, "pulse": 0 } },
+    { "from": 6, "to": 7, "weights": { "turbo": 45, "shield": 5, "comet": 38, "blackhole": 4, "pulse": 8 } },
+    { "from": 8, "to": 8, "weights": { "turbo": 50, "shield": 0, "comet": 35, "blackhole": 0, "pulse": 15 } }
+  ]
+}
