@@ -71,7 +71,7 @@ nenhum personagem, kart, item, pista ou HUD de jogo existente.
   conjunto de primitivas 3D (esferas, caixas, cilindros). Um raio por pixel acha a superfície e a luz vira 4 tons de uma
   rampa de cores (sombra puxando para roxo, luz para amarelo) mais um brilho nas peças lisas. Depois vêm o contorno de 1 px
   e o limite de 16 cores por sprite (o gerador falha se passar disso).
-- **Modelos** (`tools/pilots3d.py`): o kart e as roupas dos 4 santos (Santa Faustina: hábito branco, véu escuro e touca
+- **Modelos** (`tools/pilots3d.py`): o kart e as roupas dos 4 santos (Santa Faustina: hábito preto, véu preto e touca
   branca; Santa Teresa: sári branco com 3 faixas azuis; São João Paulo II: batina branca, murça e solidéu; São Francisco:
   hábito marrom com cordão, tonsura e barba). A line-up usa capacete com as cores do kart. Objetos em `tools/props3d.py`.
 - **Quadros**: corrida 30x32 (`c`, `l`, `r`, `spin0` a `spin3`), pódio 48x64 (4 poses de comemoração), caixa de item e

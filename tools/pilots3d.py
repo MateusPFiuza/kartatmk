@@ -21,7 +21,8 @@ COMMON = {
     'skin_t': ramp('#d9a07a', dark='#8a5038', light='#f0c4a0', spec=None),
     'white': ['#8088b0', '#b8c0de', '#e6eaf8', '#ffffff', '#ffffff'],
     'blue': ramp('#2f6fe0', dark='#14286e', light='#6aa8ff'),
-    'veil': ['#0e1024', '#1c2048', '#2c3470', '#46549c', '#8090d0'],
+    'veil': ['#060608', '#111118', '#1e1e2a', '#34344a', '#6a6a88'],      # véu preto (Faustina)
+    'nun': ['#0a0a10', '#181822', '#282836', '#40405a', '#70708c'],       # hábito preto (Faustina)
     'gray_hair': ['#7a7c90', '#a8aabb', '#d4d6e2', '#f4f4fa', None],
     'brown_hair': ramp('#6a4428', dark='#2e1a10', light='#9a6a40', spec=None),
     'habit': ramp('#8a5a34', dark='#3e2414', light='#b88050', spec=None),
@@ -130,7 +131,9 @@ def head_parts(ch, hc, hr, torso_c, torso_r, podium=False):
               Prim('ell', (x, y + 0.3 * hr, z + 0.62 * hr), 'veil', gloss=True, r=(hr * 1.24, hr * 1.2, hr * 1.0)),
               Prim('cone', (x, y - 1.25 * hr, z + 0.55 * hr), 'veil', gloss=True, r1=hr * 1.18, r2=hr * 0.95,
                    h=hr * 1.2, zs=0.62),
-              Prim('ell', tc, 'white', r=torso_r)]
+              Prim('ell', (x, tc[1] + torso_r[1] * 0.72, tc[2] + torso_r[2] * 0.2), 'white',
+                   r=(torso_r[0] * 0.55, torso_r[1] * 0.3, torso_r[2] * 0.9)),      # gola branca
+              Prim('ell', tc, 'nun', r=torso_r)]
     elif cid == 'santa-teresa-de-calcuta':
         face['skin'] = 'skin_t'
         rz, ry = hr * 1.05, hr * 1.2
@@ -186,7 +189,7 @@ def driver_prims(ch, lean=0.0):
     hc = (lean * 1.2, 19.0, 0.6)
     torso_c, torso_r = (lean * 0.6, 10.8, 1.6), (5.2, 4.8, 3.6)
     P, face = head_parts(ch, hc, 5.9, torso_c, torso_r)
-    arm = 'white' if ch['id'] in ('santa-faustina', 'santa-teresa-de-calcuta', 'sao-joao-paulo-ii') else (
+    arm = 'nun' if ch['id'] == 'santa-faustina' else 'white' if ch['id'] in ('santa-teresa-de-calcuta', 'sao-joao-paulo-ii') else (
         'habit' if ch['id'] == 'sao-francisco-de-assis' else 'suit')
     hand = 'skin_t' if ch['id'] == 'santa-teresa-de-calcuta' else 'skin'
     if ch['kind'] != 'saint':
@@ -279,7 +282,7 @@ def podium_sprite(ch, frame):
     P, face = head_parts(ch, hc, hr, torso_c, torso_r, podium=True)
     saint = ch['kind'] == 'saint'
     cid = ch['id']
-    robe = {'santa-faustina': 'white', 'santa-teresa-de-calcuta': 'white', 'sao-joao-paulo-ii': 'white',
+    robe = {'santa-faustina': 'nun', 'santa-teresa-de-calcuta': 'white', 'sao-joao-paulo-ii': 'white',
             'sao-francisco-de-assis': 'habit'}.get(cid, 'suit')
     hand = 'skin_t' if cid == 'santa-teresa-de-calcuta' else ('skin' if saint else 'dark')
     # saia/hábito até os pés (o macacão da line-up vira calça)
