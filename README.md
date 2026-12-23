@@ -48,7 +48,8 @@ supabase/    migração proposta para o ranking online (não aplicada)
 2. Os 4 stats vão de 1 a 5 e **somam 14** (o teste unitário confere).
 3. Rode `npm run assets` para gerar os sprites. Para um santo novo: coloque o retrato pintado em
    `assets/source/portraits/<id>.png` (fundo magenta) e descreva a roupa dele em `head_parts()` de `tools/pilots3d.py`
-   (é dali que saem os sprites de corrida e do pódio). Sem isso ele usa o capacete com iniciais.
+   e, para os sprites grandes, o kart e a cabeça dele em `tools/chars3d.py`
+   (depois rode `python3 tools/generate_chars.py`).
 4. Para tirar alguém do jogo sem apagar, use `"enabled": false`. O jogo precisa de pelo menos 8 pilotos ativos.
 5. Rode `npm test` (inclui o teste de equilíbrio).
 
@@ -76,12 +77,17 @@ nenhum personagem, kart, item, pista ou HUD de jogo existente.
   hábito marrom com cordão, tonsura e barba). A line-up usa capacete com as cores do kart. Objetos em `tools/props3d.py`.
 - **Quadros**: corrida 30x32 (`c`, `l`, `r`, `spin0` a `spin3`), pódio 48x64 (4 poses de comemoração), caixa de item e
   asteroide com 4 quadros girando, buraco negro com 4 quadros, cometa e chamas do turbo com 2.
+- **Personagens grandes** (`python3 tools/generate_chars.py`, uns 3 minutos): gera `assets/chars.png`, que substitui no jogo
+  os karts, o pódio e os retratos do atlas antigo. Cada piloto tem carroceria e acessórios próprios em `tools/chars3d.py`
+  (`kart_*` e `head_*`/`helmet_*`), desenhados por `tools/splat3d.py` (sombra, oclusão, brilho e 6 tons por material).
+  Quadros: corrida 72x72 (`c`, `l1`, `l2`, `r1`, `r2`, `air`, `spin0` a `spin7`), pódio 72x96, retrato 96x96 (de
+  `assets/source/portraits-v2/`) e balões `emote_*` 20x20.
 - **Fontes pintadas** em `assets/source/` (geradas com o Codex a partir de descrições originais, uma imagem por pedido):
   `portraits/<id>.png` (retratos dos santos, fundo magenta) e `backgrounds/bg-<fase>.png` (fundos das 3 fases e do pódio).
   O gerador recorta, reduz por BOX, limita as cores sem pontilhado, aplica o contorno e faz os fundos emendarem na
   horizontal. Se uma fonte faltar, entra o desenho procedural.
-- **Folha para aprovação**: `python3 tools/art_sheet.py` gera `docs/screenshots/arte-santos-4x.png` (os 4 santos em todos os
-  quadros, ampliados 4x). Comparação com a versão anterior em `docs/screenshots/antes-depois.png`.
+- **Folha para aprovação**: `python3 tools/art_sheet.py` gera `docs/screenshots/pilotos.png` (os 9 pilotos); com
+  `quadros` ou `silhueta` mostra todos os quadros ou só as sombras. Comparação com a versão anterior em `docs/screenshots/antes-depois.png`.
 
 ## Como ajustar stats, pontos e itens
 

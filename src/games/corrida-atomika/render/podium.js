@@ -11,11 +11,11 @@ const STEPS = [
   { place: 1, cx: 90, top: 160, color: '#ffd23f', delay: 2.2 },
   { place: 3, cx: 138, top: 188, color: '#f0a060', delay: 0.2 },
 ];
-const BOTTOM = 210, STEP_W = 44, RISE = 0.9;
+const BOTTOM = 216, STEP_W = 44, RISE = 0.9;
 const CONFETTI = ['#ffd23f', '#f05a3a', '#4fc3f7', '#7cff6b', '#ff7ac6', '#ffffff'];
 // sequência da comemoração (quadros do atlas: 0 acena baixo, 1 braços para cima, 2 pulo, 3 acena com uma mão)
 const CHEER = [1, 2, 2, 1, 3, 0, 3, 1];
-const TWINKLE = [[70, 112], [112, 104], [62, 140], [120, 136], [24, 150], [158, 160], [90, 92]];
+const TWINKLE = [[62, 100], [118, 94], [58, 128], [123, 124], [16, 140], [164, 150], [90, 74]];
 const STEP_COL = { face: '#3a4570', light: '#56629a', dark: '#262e52', rim: '#0a0a14' };
 
 // opts.title = false: não desenha "PÓDIO FINAL" no canvas (útil quando outra tela fica por cima). Também dá para mudar
@@ -42,12 +42,21 @@ export function createPodium(canvas, atlas, bgPhase, opts = {}) {
     for (const c of conf) c.on = false;
   }
 
+  // A cena é desenhada na grade W x H esticada para a tela, mas os pilotos usam pixels da tela (1 px do atlas = 1 px do
+  // jogo, ou múltiplo inteiro), sem esticar nem perder detalhe. Devolve a altura ocupada, em unidades da grade.
   function sprite(entry, cx, by, frame) {
     const f = atlas && atlas.frames[`podium_${entry.char.id}_${frame}`];
-    if (f) { ctx.drawImage(f.img, f.x, f.y, f.w, f.h, Math.round(cx - f.w / 2), Math.round(by - f.h), f.w, f.h); return; }
+    if (f) {
+      const sx = view.W / W, sy = view.H / H, k = Math.max(1, Math.round(48 * sx / f.w)), w = f.w * k, h = f.h * k;
+      ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.drawImage(f.img, f.x, f.y, f.w, f.h, Math.round(cx * sx - w / 2), Math.round((by + 1) * sy) - h, w, h);
+      ctx.restore();
+      return h / sy;
+    }
     ctx.fillStyle = entry.char.kartColor || '#888';
     ctx.fillRect(cx - 14, by - 40, 28, 40);
     drawText(ctx, entry.char.initials || '?', cx - 7, by - 28, 2, '#fff');
+    return 40;
   }
 
   function step(s) {
@@ -59,7 +68,7 @@ export function createPodium(canvas, atlas, bgPhase, opts = {}) {
     ctx.fillStyle = s.color; ctx.fillRect(x, s.top, STEP_W, 6); ctx.fillRect(x, s.top + 9, STEP_W, 2);
     ctx.fillStyle = '#ffffff'; ctx.fillRect(x + 1, s.top, STEP_W - 2, 1);
     ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.fillRect(x, s.top + 5, STEP_W, 1);
-    drawText(ctx, String(s.place), s.cx - 4, s.top + 16, 3, s.color, STEP_COL.rim);
+    drawText(ctx, String(s.place), s.cx - 4, Math.min(s.top + 16, BOTTOM - 17), 3, s.color, STEP_COL.rim);
   }
 
   function spotlight(cx, topY) {
@@ -91,7 +100,7 @@ export function createPodium(canvas, atlas, bgPhase, opts = {}) {
       const frame = celebrating ? CHEER[(Math.floor(t * 6) + s.place * 3) & 7] : 0;
       if (k >= 1) { ctx.fillStyle = 'rgba(6,4,16,0.35)'; ctx.fillRect(s.cx - 12, s.top - 2, 24, 2); }
       ctx.save(); ctx.beginPath(); ctx.rect(0, 0, W, s.top + 1); ctx.clip();   // rises from behind the step
-      sprite(e, s.cx, by, frame);
+      const sh = sprite(e, s.cx, by, frame);
       ctx.restore();
       if (k >= 1) {
         const nm = (e.char.shortName || e.char.name).toUpperCase();
@@ -99,7 +108,7 @@ export function createPodium(canvas, atlas, bgPhase, opts = {}) {
         const pts = `${e.points} PTS`;
         drawText(ctx, pts, Math.round(s.cx - textWidth(pts, 1) / 2), BOTTOM + 13, 1, s.color);
         if (s.place === 1) {
-          const cy = s.top - 76 + Math.round(Math.sin(t * 3) * 2);
+          const cy = s.top - Math.round(sh) - 13 + Math.round(Math.sin(t * 3) * 2);
           const f = atlas && atlas.frames.crown;
           if (f) ctx.drawImage(f.img, f.x, f.y, f.w, f.h, s.cx - (f.w >> 1), cy, f.w, f.h);
           else { ctx.fillStyle = '#ffd23f'; ctx.fillRect(s.cx - 7, cy + 4, 14, 6); ctx.fillRect(s.cx - 7, cy, 2, 4); ctx.fillRect(s.cx - 1, cy, 2, 4); ctx.fillRect(s.cx + 5, cy, 2, 4); }
