@@ -15,6 +15,7 @@ Toda a arte é original. Cada sprite tem no máximo 16 cores e contorno de 1 px.
 import json
 import math
 import random
+import re
 import sys
 from pathlib import Path
 
@@ -631,6 +632,17 @@ def main():
         frames[f"tile_road_{ph['id']}"] = tile_road(ph, i + 1)
         frames[f"deco_{ph['id']}_0"] = deco(ph['id'], 0)
         frames[f"deco_{ph['id']}_1"] = deco(ph['id'], 1)
+    # o que os atlas novos já trazem (chars, world) não precisa ir de novo; só fica quem ainda não tem modelo novo
+    newer = set()
+    for other in ('chars', 'world'):
+        f = OUT / f'{other}.json'
+        if f.exists():
+            newer |= set(json.loads(f.read_text())['frames'])
+    old = re.compile(r'kart_(.+)_(c|l|r|spin\d)$')
+    def replaced(n):
+        m = old.match(n)
+        return n in newer or n.startswith(('tile_', 'deco_')) or bool(m and f'kart_{m[1]}_c' in newer)
+    frames = {n: im for n, im in frames.items() if not replaced(n)}
     worst = max((count_colors(im), n) for n, im in frames.items() if not n.startswith(('tile_', 'deco_nebulosa', 'shield')))
     assert worst[0] <= 16, worst
     OUT.mkdir(parents=True, exist_ok=True)
@@ -639,12 +651,19 @@ def main():
     (OUT / 'atlas.json').write_text(json.dumps({'meta': {'image': 'atlas.png', 'size': list(atlas.size),
                                                          'generator': 'tools/generate_assets.py'},
                                                 'frames': meta}, indent=0, sort_keys=True))
-    for ph in phases:
-        background(ph).save(OUT / f"bg-{ph['id']}.png", optimize=True)
+    # os fundos das fases (panoramas) saem de tools/generate_world.py
     podio = {'id': 'podio', 'palette': {'space': '#0B1033', 'space2': '#3a2a7a', 'accent': '#ffd23f'}}
     background(podio).save(OUT / 'bg-podio.png', optimize=True)
     jp = next((c for c in chars if c['id'] == 'sao-joao-paulo-ii'), chars[0])
     icon = limit_colors(outline(pilots3d.icon_kart(jp)), 16)
+    if (OUT / 'chars.json').exists():   # ícone do site: o kart novo dele, de frente
+        c = json.loads((OUT / 'chars.json').read_text())['frames'][f"kart_{jp['id']}_spin4"]
+        fr = Image.open(OUT / 'chars.png').convert('RGBA').crop((c['x'], c['y'], c['x'] + c['w'], c['y'] + c['h']))
+        fr = fr.crop(fr.getbbox())
+        n = max(fr.size)
+        icon = Image.new('RGBA', (n, n))
+        icon.alpha_composite(fr, ((n - fr.width) // 2, n - fr.height))
+        icon = icon.resize((n * 2, n * 2), Image.NEAREST)
     icon.save(OUT / 'icon.png')
     print(f'atlas {atlas.size[0]}x{atlas.size[1]}, {len(frames)} quadros, máximo {worst[0]} cores ({worst[1]})')
     print('\n'.join(report))

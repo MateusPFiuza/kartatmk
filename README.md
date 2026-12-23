@@ -16,9 +16,21 @@ jogado com um dedo. Site estático: o app do evento só abre o link.
 npm start
 ```
 
-Abra http://127.0.0.1:8080/. Teclado: setas para dirigir, espaço para usar o item, Esc para pausar.
-No celular: arraste o dedo para os lados (o movimento é relativo ao ponto onde o dedo tocou), o kart acelera sozinho e o
-botão grande "Item" fica no canto inferior direito (dá para dirigir com um dedo e usar o item com outro).
+Abra http://127.0.0.1:8080/. Teclado: setas para dirigir, espaço para o item, seta para cima para o poder, Esc para pausar.
+
+Tudo com um dedo; o kart acelera sozinho:
+
+| Gesto | O que faz |
+| --- | --- |
+| Arrastar para os lados | vira (relativo ao ponto onde o dedo tocou) |
+| Arrastar até o fim e segurar na curva | derrapa e carrega: faísca azul, laranja e rosa |
+| Soltar o dedo na derrapagem | turbo, maior quanto mais carga |
+| Toque rápido, ou botão da direita | usa o item |
+| Toque no ar, depois de uma rampa | manobra, que vira turbo ao aterrissar |
+| Deslizar para cima, ou botão da esquerda | poder do piloto, quando o medidor de luz enche |
+
+Ficar atrás de outro kart (vácuo) também dá turbo. As luzes da pista, a derrapagem e passar raspando num asteroide enchem o
+medidor.
 
 ## Publicar
 
@@ -30,13 +42,13 @@ no admin do app do evento. Não há chaves nem segredos no repositório.
 ```
 index.html                         página única
 src/games/corrida-atomika/
-  engine/    lógica pura, sem DOM: pista, física, IA, itens, pontos, campeonato (testável no Node)
-  render/    Canvas 2D 180x320: pista pseudo-3D por linha, sprites, HUD, pódio, fonte de pixels
+  engine/    lógica pura, sem DOM: pista, física, IA, itens, pontos, campeonato (testável no Node); moves.js tem derrapagem, salto, vácuo e poderes
+  render/    Canvas 2D em tela cheia (view.js): câmera baixa atrás do kart, relevo, cenário, HUD, pódio, letreiro
   audio/     chiptune e efeitos com Web Audio (só depois do primeiro toque)
   ui/        telas, controle por toque e teclado, ranking, carregamento de dados e assets
   data/      characters.json, phases.json, items.json, points.json (editáveis)
-  assets/    atlas.png + atlas.json, bg-<fase>.png, icon.png (gerados)
-tools/       generate_assets.py (arte), balance.mjs (equilíbrio), serve.mjs (servidor local)
+  assets/    manifest.json lista os atlas (nome repetido: vale o último); bg-<fase>.png (gerados)
+tools/       generate_assets.py, generate_world.py (cenários), generate_ui.py (letreiro e botões), balance.mjs (equilíbrio), serve.mjs (servidor local)
 tests/       unit/ (node --test), e2e/ (Playwright: fluxo e desempenho)
 supabase/    migração proposta para o ranking online (não aplicada)
 ```
@@ -48,7 +60,8 @@ supabase/    migração proposta para o ranking online (não aplicada)
 2. Os 4 stats vão de 1 a 5 e **somam 14** (o teste unitário confere).
 3. Rode `npm run assets` para gerar os sprites. Para um santo novo: coloque o retrato pintado em
    `assets/source/portraits/<id>.png` (fundo magenta) e descreva a roupa dele em `head_parts()` de `tools/pilots3d.py`
-   (é dali que saem os sprites de corrida e do pódio). Sem isso ele usa o capacete com iniciais.
+   e, para os sprites grandes, o kart e a cabeça dele em `tools/chars3d.py`
+   (depois rode `python3 tools/generate_chars.py`).
 4. Para tirar alguém do jogo sem apagar, use `"enabled": false`. O jogo precisa de pelo menos 8 pilotos ativos.
 5. Rode `npm test` (inclui o teste de equilíbrio).
 
@@ -63,7 +76,7 @@ As fotos só devem entrar com autorização da pessoa. Só o retrato de 64x64 é
 
 ## Arte
 
-Toda a arte sai de `python3 tools/generate_assets.py` (Python 3 com Pillow e numpy). A direção é a dos jogos de kart dos
+Toda a arte sai de `npm run assets` (Python 3 com Pillow e numpy). A direção é a dos jogos de kart dos
 anos 90: karts "gordinhos" com cara de pré-renderizados, cores vivas, piloto grande e cenários com profundidade, sem copiar
 nenhum personagem, kart, item, pista ou HUD de jogo existente.
 
@@ -76,22 +89,30 @@ nenhum personagem, kart, item, pista ou HUD de jogo existente.
   hábito marrom com cordão, tonsura e barba). A line-up usa capacete com as cores do kart. Objetos em `tools/props3d.py`.
 - **Quadros**: corrida 30x32 (`c`, `l`, `r`, `spin0` a `spin3`), pódio 48x64 (4 poses de comemoração), caixa de item e
   asteroide com 4 quadros girando, buraco negro com 4 quadros, cometa e chamas do turbo com 2.
+- **Personagens grandes** (`python3 tools/generate_chars.py`, uns 3 minutos): gera `assets/chars.png`, que substitui no jogo
+  os karts, o pódio e os retratos do atlas antigo. Cada piloto tem carroceria e acessórios próprios em `tools/chars3d.py`
+  (`kart_*` e `head_*`/`helmet_*`), desenhados por `tools/splat3d.py` (sombra, oclusão, brilho e 6 tons por material).
+  Quadros: corrida 104x104 com o kart de 80 px, o tamanho dele na tela (`c`, `l1`, `l2`, `r1`, `r2`, `air`, `spin0` a `spin7`), pódio 72x96, retrato 96x96 (de
+  `assets/source/portraits-v2/`) e balões `emote_*` 20x20.
 - **Fontes pintadas** em `assets/source/` (geradas com o Codex a partir de descrições originais, uma imagem por pedido):
-  `portraits/<id>.png` (retratos dos santos, fundo magenta) e `backgrounds/bg-<fase>.png` (fundos das 3 fases e do pódio).
+  `portraits/<id>.png` (retratos dos santos, fundo magenta), `backgrounds/bg-podio.png` e `world/` (panorama e objetos de
+  cada fase, objetos da pista).
   O gerador recorta, reduz por BOX, limita as cores sem pontilhado, aplica o contorno e faz os fundos emendarem na
   horizontal. Se uma fonte faltar, entra o desenho procedural.
-- **Folha para aprovação**: `python3 tools/art_sheet.py` gera `docs/screenshots/arte-santos-4x.png` (os 4 santos em todos os
-  quadros, ampliados 4x). Comparação com a versão anterior em `docs/screenshots/antes-depois.png`.
+- **Folha para aprovação**: `python3 tools/art_sheet.py` gera `docs/screenshots/pilotos.png` (os 9 pilotos); com
+  `quadros` ou `silhueta` mostra todos os quadros ou só as sombras. Comparação com a versão anterior em `docs/screenshots/antes-depois.png`.
 
 ## Como ajustar stats, pontos e itens
 
 - **Stats**: `characters.json`. Efeito: `valor = a + b × stat`, com os coeficientes em `phases.json > physics.formulas`
   (e `phases[].physics.formulas` para mudar só numa fase). Padrão da especificação: velocidade 0,94 + 0,02, aceleração
   0,8 + 0,1, controle 0,85 + 0,07, velocidade mantida ao bater 0,45 + 0,07, atordoamento 1,2 − 0,12 s.
+- **Poderes**: `characters.json > power` (nome, cores e `effect`: shield, item, force, wind, wave ou rocket). A duração de cada
+  efeito fica em `engine/moves.js` (`POWER_SECONDS`).
 - **Pontos**: `points.json > byPosition` (1º ao 8º). Desempate pelo menor tempo total.
 - **Itens**: `items.json`. `brackets` define os pesos por faixa de posição; `items` define duração, força e alcance.
   O Pulso Solar nunca sai antes de `minPosition` (6º).
-- **Pistas**: `phases.json`. Cada fase tem `segments` (comprimento e curvatura), largura, faixas de turbo, poeira, asteroides,
+- **Pistas**: `phases.json`. Cada fase tem `segments` (comprimento, curvatura e `h`, o relevo), rampas, luzes, cenário (`scenery`), largura, faixas de turbo, poeira, asteroides,
   fileiras de caixas, paleta, música e dica. `cpuSkills` define a força das CPUs por dificuldade.
 
 Depois de qualquer ajuste, rode `npm run balance`: a posição média de cada piloto precisa ficar a até 0,6 da média geral.
@@ -107,11 +128,10 @@ npm run balance   # relatório detalhado do equilíbrio
 
 Os testes de navegador usam Playwright (`npm i` instala; o Chromium vem com `npx playwright install chromium`).
 Parâmetros de teste na URL: `?autopilot=1` (o kart do jogador dirige sozinho), `?speed=8` (simulação mais rápida), `?seed=N`,
-`?tutorial=0` (nunca mostra as dicas da primeira corrida) e `?tutorial=1` (sempre mostra).
+`?phase=0..2` (começa nessa fase), `?tutorial=0` (nunca mostra as dicas da primeira corrida) e `?tutorial=1` (sempre mostra).
 
-Dicas da primeira corrida: aparecem na pista na fase 1 (largada turbo, arrastar, caixas, botão do item). O jogador pode
-pular a qualquer momento; isso fica salvo em `localStorage` (`corrida-atomika:tutorial`). O botão "Como jogar" do título
-mostra o resumo e liga as dicas de novo.
+Dicas da primeira corrida: aparecem na pista na fase 1 com uma mão animada e no máximo 3 palavras, no
+momento em que cada gesto serve. Ficam salvas em `localStorage` (`corrida-atomika:tutorial`). Para rever: Ajuda e depois Jogar.
 
 ## Ranking
 

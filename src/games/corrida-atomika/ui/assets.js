@@ -28,15 +28,23 @@ export async function loadData() {
   return { characters: characters.characters, phases, items, points };
 }
 
+// Cada área da arte tem o seu atlas; em nomes repetidos vale o último da lista. Um atlas que falta é ignorado.
+const ATLASES = ['atlas', 'world', 'chars', 'ui'];
+
 export async function loadAssets(phaseIds) {
-  const out = { atlas: null, backgrounds: {}, tiles: {} };
-  try {
-    const [meta, img] = await Promise.all([json('assets/atlas.json'), image('assets/atlas.png')]);
-    if (img && meta && meta.frames) {
-      out.atlas = { image: img, frames: meta.frames };
-      for (const [name, f] of Object.entries(meta.frames)) if (name.startsWith('tile_')) out.tiles[name.slice(5)] = pixelsOf(img, f.x, f.y, f.w, f.h);
+  const out = { atlas: { frames: {}, kartPx: 28 }, backgrounds: {} };
+  const list = await json('assets/manifest.json').then((m) => m.atlases).catch(() => ATLASES.slice(0, 1));
+  const loaded = await Promise.all(list.map(async (n) => {
+    try { const [meta, img] = await Promise.all([json(`assets/${n}.json`), image(`assets/${n}.png`)]); return img && meta.frames ? { meta, img } : null; }
+    catch { return null; }
+  }));
+  for (const a of loaded) {
+    if (!a) continue;
+    const kartPx = a.meta.kartPx || 28;   // largura do kart (sem margem) dentro do quadro, em px
+    for (const [name, f] of Object.entries(a.meta.frames)) {
+      out.atlas.frames[name] = { img: a.img, x: f.x, y: f.y, w: f.w, h: f.h, kartPx };
     }
-  } catch { /* atlas missing: initials fallback */ }
+  }
   await Promise.all(phaseIds.map(async (id) => {
     const img = await image(`assets/bg-${id}.png`);
     if (img) out.backgrounds[id] = pixelsOf(img);
@@ -52,6 +60,6 @@ export function paintFrame(canvas, atlas, name) {
   const g = canvas.getContext('2d');
   g.imageSmoothingEnabled = false;
   g.clearRect(0, 0, f.w, f.h);
-  g.drawImage(atlas.image, f.x, f.y, f.w, f.h, 0, 0, f.w, f.h);
+  g.drawImage(f.img, f.x, f.y, f.w, f.h, 0, 0, f.w, f.h);
   return true;
 }

@@ -38,7 +38,6 @@ try {
     await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
     await page.evaluate(() => { globalThis.__corridaFastForward = true; });
     await page.waitForSelector('#scr-results:not([hidden])', { timeout: 180000 });
-    await page.click('[data-act=to-standings]');
     await page.click('[data-act=next]');
     await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
   }

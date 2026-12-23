@@ -2,18 +2,24 @@
 // Skill parameters come from phases.json "cpuSkills". Also used as the autopilot for the player in tests.
 import { curvAt, halfAt } from './track.js';
 import { useItem } from './race.js';
+import { steerForDrift } from './moves.js';
 
 /** Item timing used by the optional "item automático" for the human player. */
 export const AUTO_ITEM_SKILL = Object.freeze({ itemUse: 1 });
 
 export function aiControl(race, k, dt, S = race.skill) {
   const tr = race.track, rng = race.rng, ai = k.ai;
-  if (k.stunT > 0) { ai.steer = 0; k.steer = 0; return; }
+  if (k.stunT > 0) { ai.steer = 0; k.steer = 0; ai.drift = 0; return; }
   const half = halfAt(tr, k.d);
 
   ai.laneT -= dt;
   if (ai.laneT <= 0) { ai.lane = rng.range(-S.laneSpread, S.laneSpread); ai.laneT = rng.range(1.5, 3.5); }
   let target = ai.lane * half;
+
+  // derrapagem: decide uma vez no começo de cada curva fechada e solta quando ela acaba
+  const cd = curvAt(tr, k.d + 25 + k.v * 0.12), sign = Math.abs(cd) > 3.2e-4 ? (cd > 0 ? 1 : -1) : 0;
+  if (sign !== ai.curve) { ai.curve = sign; ai.drift = sign && rng.next() < (S.driftSkill ?? 0) ? sign : 0; }
+  if (ai.drift && k.x * ai.drift > half - 9) ai.drift = 0;
 
   // racing line: drift toward the inside of the upcoming curve
   const look = k.d + 40 + k.v * 0.4;
@@ -41,6 +47,11 @@ export function aiControl(race, k, dt, S = race.skill) {
     const dd = z.d - k.d;
     if (dd > -z.len && dd < horizon && Math.abs(target - z.x) < z.w / 2 + 10) target = avoid(target, z.x, z.w / 2 + 12, half, S.hazardSkill);
   }
+  // rampa à frente: vai para ela
+  for (const r of tr.ramps) {
+    const dd = r.d - k.d;
+    if (dd > 0 && dd < 200 && r.w < half * 1.8) { target += (r.x - target) * (S.rampSeek ?? 0.5); break; }
+  }
   for (const a of tr.asteroids) {
     const dd = a.d - k.d;
     if (dd > 0 && dd < horizon) {
@@ -59,7 +70,8 @@ export function aiControl(race, k, dt, S = race.skill) {
   // anticipate centrifugal drift, then steer toward the target
   const drift = curvAt(tr, k.d + k.v * 0.15) * k.v * k.v * race.physics.centrifugal;
   const want = ((target - k.x) * S.steerGain + drift) / k.st.lateral;
-  const s = want > 1 ? 1 : want < -1 ? -1 : want;
+  let s = want > 1 ? 1 : want < -1 ? -1 : want;
+  if (k.driftDir) s = steerForDrift(k, want * k.st.lateral);
   ai.steer += (s - ai.steer) * Math.min(1, dt * S.reaction);
   k.steer = ai.steer;
 }
