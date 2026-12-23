@@ -24,665 +24,307 @@
   "playerDriftAssist": 0,
   "accelFalloff": 0.8,
   "formulas": {
-   "speed": [
-    0.955,
-    0.015
-   ],
-   "accel": [
-    0.84,
-    0.085
-   ],
-   "control": [
-    0.97,
-    0.03
-   ],
-   "retain": [
-    0.52,
-    0.05
-   ],
-   "stun": [
-    1.1,
-    -0.09
-   ]
+   "speed": [ 0.955, 0.015 ],
+   "accel": [ 0.84, 0.085 ],
+   "control": [ 0.97, 0.03 ],
+   "retain": [ 0.52, 0.05 ],
+   "stun": [ 1.1, -0.09 ]
   }
  },
  "cpuSkills": {
-  "easy": {
-   "speedFactor": 0.85,
-   "steerGain": 2.2,
-   "reaction": 5,
-   "laneSpread": 0.6,
-   "lineSkill": 0.2,
-   "hazardSkill": 0.35,
-   "boxSeek": 0.25,
-   "itemUse": 0.5,
-   "startBoostChance": 0.1
-  },
-  "medium": {
-   "speedFactor": 0.95,
-   "steerGain": 3,
-   "reaction": 8,
-   "laneSpread": 0.45,
-   "lineSkill": 0.5,
-   "hazardSkill": 0.6,
-   "boxSeek": 0.5,
-   "itemUse": 0.75,
-   "startBoostChance": 0.3
-  },
-  "hard": {
-   "speedFactor": 0.945,
-   "steerGain": 3.8,
-   "reaction": 12,
-   "laneSpread": 0.35,
-   "lineSkill": 0.8,
-   "hazardSkill": 0.85,
-   "boxSeek": 0.75,
-   "itemUse": 1,
-   "startBoostChance": 0.55
-  }
+  "easy": { "speedFactor": 0.88, "steerGain": 2.2, "reaction": 5, "laneSpread": 0.6, "lineSkill": 0.2, "hazardSkill": 0.35, "boxSeek": 0.25, "itemUse": 0.5, "startBoostChance": 0.1, "driftSkill": 0.15, "trickSkill": 0.3, "lightRate": 0.018 },
+  "medium": { "speedFactor": 0.95, "steerGain": 3, "reaction": 8, "laneSpread": 0.45, "lineSkill": 0.5, "hazardSkill": 0.6, "boxSeek": 0.5, "itemUse": 0.75, "startBoostChance": 0.3, "driftSkill": 0.45, "trickSkill": 0.55, "lightRate": 0.026 },
+  "hard": { "speedFactor": 0.935, "steerGain": 3.8, "reaction": 12, "laneSpread": 0.35, "lineSkill": 0.8, "hazardSkill": 0.85, "boxSeek": 0.75, "itemUse": 1, "startBoostChance": 0.55, "driftSkill": 0.75, "trickSkill": 0.8, "lightRate": 0.032 }
  },
  "phases": [
   {
    "id": "orbita",
    "name": "Órbita",
    "difficulty": "Fácil",
-   "tip": "Curvas suaves: segure o dedo e passe pela faixa de turbo no meio da pista.",
+   "tip": "Segure a curva para derrapar e solte para ganhar turbo.",
    "cpuSkill": "easy",
    "music": "orbita",
-   "width": 120,
+   "width": 150,
    "segments": [
-    {
-     "len": 500,
-     "curve": 0
-    },
-    {
-     "len": 700,
-     "curve": 4
-    },
-    {
-     "len": 500,
-     "curve": 0
-    },
-    {
-     "len": 800,
-     "curve": -5
-    },
-    {
-     "len": 600,
-     "curve": 0
-    },
-    {
-     "len": 900,
-     "curve": 6
-    },
-    {
-     "len": 500,
-     "curve": 0
-    },
-    {
-     "len": 700,
-     "curve": -4
-    },
-    {
-     "len": 600,
-     "curve": 3
-    },
-    {
-     "len": 700,
-     "curve": 0
-    },
-    {
-     "len": 800,
-     "curve": -5
-    },
-    {
-     "len": 600,
-     "curve": 0
-    },
-    {
-     "len": 700,
-     "curve": 0
-    }
+    { "len": 500, "curve": 0 },
+    { "len": 750, "curve": 5, "h": 40 },
+    { "len": 450, "curve": 0, "h": 50 },
+    { "len": 850, "curve": -6, "h": -60 },
+    { "len": 600, "curve": 0, "h": -30 },
+    { "len": 900, "curve": 6.5, "h": 70 },
+    { "len": 550, "curve": 0, "h": 40 },
+    { "len": 700, "curve": -5, "h": -70 },
+    { "len": 600, "curve": 5, "h": -40 },
+    { "len": 700, "curve": 0, "h": 30 },
+    { "len": 850, "curve": -6.5, "h": 60 },
+    { "len": 550, "curve": 0, "h": -50 },
+    { "len": 600, "curve": 0, "h": -20 }
    ],
    "length": 8600,
    "boosts": [
-    {
-     "d": 2900,
-     "x": 0,
-     "w": 36,
-     "len": 70
-    }
+    { "d": 2590, "x": 0, "w": 40, "len": 60 },
+    { "d": 4930, "x": -0.5, "w": 34, "len": 60 }
    ],
    "dust": [],
    "asteroids": [],
-   "itemRows": [
-    1100,
-    2450,
-    3800,
-    5100,
-    6450,
-    7800
-   ],
-   "palette": {
-    "space": "#0B1033",
-    "space2": "#1B2A6B",
-    "road": "#3A4570",
-    "roadAlt": "#34405F",
-    "line": "#C9D6FF",
-    "shoulder": "#232B4A",
-    "curbA": "#E23B3B",
-    "curbB": "#F4F4F4",
-    "boost": "#FFD23F",
-    "dust": "#9B5DE5",
-    "accent": "#4FC3F7"
-   },
+   "itemRows": [ 1120, 1820, 3210, 4350, 5620, 7510 ],
+   "palette": { "space": "#0B1033", "space2": "#2f7fc8", "road": "#5a6796", "roadAlt": "#525e8b", "line": "#ffe27a", "shoulder": "#8fa3d8", "curbA": "#e8343c", "curbB": "#ffffff", "boost": "#FFD23F", "dust": "#9B5DE5", "accent": "#4FC3F7", "fog": "#1f5fa8", "groundA": "#22408a", "groundB": "#1a3274" },
    "physics": {
     "playerDriftAssist": 0.35,
     "offTrackFactor": 0.6,
-    "rubberAheadMax": 0.12,
+    "rubberAheadMax": 0.1,
     "formulas": {
-     "control": [
-      0.98,
-      0.025
-     ],
-     "retain": [
-      0.42,
-      0.08
-     ],
-     "stun": [
-      1.25,
-      -0.13
-     ]
+     "control": [ 0.98, 0.025 ],
+     "retain": [ 0.42, 0.08 ],
+     "stun": [ 1.25, -0.13 ]
+    },
+    "driftEdgeHelp": 1,
+    "gripFactor": 0.175
+   },
+   "ramps": [
+    { "d": 1580, "x": 0, "w": 70 },
+    { "d": 6320, "x": 0, "w": 70 }
+   ],
+   "lights": [
+    { "d": 330, "x": -0.4, "to": 0.4, "n": 6 },
+    { "d": 730, "x": 0.5, "n": 8 },
+    { "d": 1635, "x": 0, "n": 4, "z": 26, "gap": 36 },
+    { "d": 2000, "x": -0.5, "n": 9 },
+    { "d": 2810, "x": 0.4, "to": -0.4, "n": 6 },
+    { "d": 3450, "x": 0.5, "n": 10 },
+    { "d": 4660, "x": -0.5, "n": 7 },
+    { "d": 5360, "x": 0.5, "n": 6 },
+    { "d": 6375, "x": 0, "n": 4, "z": 26, "gap": 36 },
+    { "d": 6850, "x": -0.5, "n": 10 },
+    { "d": 8060, "x": 0, "n": 8 }
+   ],
+   "scenery": [
+    { "frame": "w_beacon", "w": 15, "every": 210, "min": 4, "spread": 4 },
+    { "frame": "w_panel", "w": 92, "every": 520, "min": 46, "spread": 70 },
+    { "frame": "w_dome", "w": 92, "every": 900, "min": 54, "spread": 90 },
+    { "frame": "w_dish", "w": 64, "every": 820, "min": 36, "spread": 60 },
+    { "frame": "w_rocket", "w": 60, "every": 1500, "min": 48, "spread": 60 },
+    {
+     "frame": "w_gate_orbita",
+     "w": 204,
+     "at": [ 8, 8600 ],
+     "noflip": true
     }
-   }
+   ]
   },
   {
    "id": "nebulosa",
    "name": "Nebulosa",
    "difficulty": "Média",
-   "tip": "Desvie da poeira roxa e corte por dentro das curvas para pegar o turbo.",
+   "tip": "Salte por cima da poeira e toque no ar para girar.",
    "cpuSkill": "medium",
    "music": "nebulosa",
-   "width": 100,
+   "width": 130,
    "segments": [
-    {
-     "len": 550,
-     "curve": 0
-    },
-    {
-     "len": 650,
-     "curve": 7
-    },
-    {
-     "len": 650,
-     "curve": -7
-    },
-    {
-     "len": 550,
-     "curve": 0
-    },
-    {
-     "len": 800,
-     "curve": 8
-    },
-    {
-     "len": 550,
-     "curve": -8
-    },
-    {
-     "len": 450,
-     "curve": 0
-    },
-    {
-     "len": 650,
-     "curve": -7
-    },
-    {
-     "len": 800,
-     "curve": 7
-    },
-    {
-     "len": 550,
-     "curve": 0
-    },
-    {
-     "len": 650,
-     "curve": 8
-    },
-    {
-     "len": 650,
-     "curve": -8
-    },
-    {
-     "len": 550,
-     "curve": 0
-    },
-    {
-     "len": 800,
-     "curve": -6
-    },
-    {
-     "len": 650,
-     "curve": 6
-    },
-    {
-     "len": 550,
-     "curve": 0
-    },
-    {
-     "len": 800,
-     "curve": 5
-    },
-    {
-     "len": 900,
-     "curve": 0
-    }
+    { "len": 550, "curve": 0, "h": 20 },
+    { "len": 650, "curve": 7, "h": 50 },
+    { "len": 650, "curve": -7, "h": 50 },
+    { "len": 550, "curve": 0, "h": -60 },
+    { "len": 800, "curve": 8, "h": -60 },
+    { "len": 600, "curve": -8, "h": 60 },
+    { "len": 500, "curve": 0, "h": 60 },
+    { "len": 650, "curve": -7, "h": -70 },
+    { "len": 800, "curve": 7.5, "h": -30 },
+    { "len": 550, "curve": 0, "h": 40 },
+    { "len": 650, "curve": 8, "h": 60 },
+    { "len": 650, "curve": -8, "h": -40 },
+    { "len": 550, "curve": 0, "h": -50 },
+    { "len": 800, "curve": -6.5, "h": 50 },
+    { "len": 650, "curve": 7, "h": 40 },
+    { "len": 550, "curve": 0, "h": -40 },
+    { "len": 800, "curve": 6, "h": -40 },
+    { "len": 850, "curve": 0, "h": 10 }
    ],
-   "length": 11750,
+   "length": 11800,
    "boosts": [
-    {
-     "d": 810,
-     "x": 0.55,
-     "w": 26,
-     "len": 60
-    },
-    {
-     "d": 1460,
-     "x": -0.55,
-     "w": 26,
-     "len": 60
-    },
-    {
-     "d": 2720,
-     "x": 0.55,
-     "w": 26,
-     "len": 60
-    },
-    {
-     "d": 3420,
-     "x": -0.55,
-     "w": 26,
-     "len": 60
-    },
-    {
-     "d": 4460,
-     "x": -0.55,
-     "w": 26,
-     "len": 60
-    },
-    {
-     "d": 5170,
-     "x": 0.55,
-     "w": 26,
-     "len": 60
-    },
-    {
-     "d": 6460,
-     "x": 0.55,
-     "w": 26,
-     "len": 60
-    },
-    {
-     "d": 7110,
-     "x": -0.55,
-     "w": 26,
-     "len": 60
-    },
-    {
-     "d": 8370,
-     "x": -0.55,
-     "w": 26,
-     "len": 60
-    },
-    {
-     "d": 9110,
-     "x": 0.55,
-     "w": 26,
-     "len": 60
-    },
-    {
-     "d": 10370,
-     "x": 0.55,
-     "w": 26,
-     "len": 60
-    }
+    { "d": 850, "x": 0.55, "w": 30, "len": 60 },
+    { "d": 1500, "x": -0.55, "w": 30, "len": 60 },
+    { "d": 2700, "x": 0.55, "w": 30, "len": 60 },
+    { "d": 3500, "x": -0.55, "w": 30, "len": 60 },
+    { "d": 4600, "x": -0.55, "w": 30, "len": 60 },
+    { "d": 5250, "x": 0.55, "w": 30, "len": 60 },
+    { "d": 6600, "x": 0.55, "w": 30, "len": 60 },
+    { "d": 7250, "x": -0.55, "w": 30, "len": 60 },
+    { "d": 8450, "x": -0.55, "w": 30, "len": 60 },
+    { "d": 9250, "x": 0.55, "w": 30, "len": 60 },
+    { "d": 10450, "x": 0.55, "w": 30, "len": 60 }
    ],
    "dust": [
-    {
-     "d": 2015,
-     "len": 150,
-     "x": -0.25,
-     "w": 44
-    },
-    {
-     "d": 3885,
-     "len": 150,
-     "x": 0.3,
-     "w": 44
-    },
-    {
-     "d": 5815,
-     "len": 150,
-     "x": -0.25,
-     "w": 44
-    },
-    {
-     "d": 7665,
-     "len": 150,
-     "x": 0.3,
-     "w": 44
-    },
-    {
-     "d": 9665,
-     "len": 150,
-     "x": -0.25,
-     "w": 44
-    },
-    {
-     "d": 11120,
-     "len": 150,
-     "x": 0.3,
-     "w": 44
-    }
+    { "d": 2050, "len": 150, "x": -0.1, "w": 70 },
+    { "d": 4000, "len": 150, "x": 0.3, "w": 56 },
+    { "d": 5950, "len": 150, "x": 0.1, "w": 70 },
+    { "d": 7800, "len": 150, "x": -0.3, "w": 56 },
+    { "d": 9800, "len": 150, "x": 0, "w": 70 }
    ],
    "asteroids": [],
-   "itemRows": [
-    1300,
-    3300,
-    5300,
-    7300,
-    9300
-   ],
-   "palette": {
-    "space": "#1A0B2E",
-    "space2": "#5B1E5F",
-    "road": "#4A3560",
-    "roadAlt": "#422F56",
-    "line": "#F7C6FF",
-    "shoulder": "#2A1C3A",
-    "curbA": "#E23B3B",
-    "curbB": "#F4F4F4",
-    "boost": "#FFD23F",
-    "dust": "#A855F7",
-    "accent": "#FF7AC6"
-   },
+   "itemRows": [ 1110, 2460, 4360, 6340, 8210, 10210 ],
+   "palette": { "space": "#1A0B2E", "space2": "#c2479a", "road": "#7a5aa0", "roadAlt": "#705195", "line": "#ffd9ff", "shoulder": "#b06ad8", "curbA": "#ff5ab0", "curbB": "#fff4ff", "boost": "#FFD23F", "dust": "#d9a0ff", "accent": "#FF7AC6", "fog": "#8a2f8c", "groundA": "#4a1f78", "groundB": "#3a1766" },
    "physics": {
     "gripFactor": 0.2,
     "rubberAheadMax": 0.15,
     "formulas": {
-     "retain": [
-      0.45,
-      0.07
-     ],
-     "stun": [
-      1.2,
-      -0.12
-     ],
-     "control": [
-      0.985,
-      0.025
-     ],
-     "accel": [
-      0.82,
-      0.095
-     ]
+     "retain": [ 0.45, 0.07 ],
+     "stun": [ 1.2, -0.12 ],
+     "control": [ 0.985, 0.025 ],
+     "accel": [ 0.82, 0.095 ]
+    },
+    "driftEdgeHelp": 0.6
+   },
+   "ramps": [
+    { "d": 1980, "x": 0, "w": 56 },
+    { "d": 5880, "x": 0, "w": 56 },
+    { "d": 9730, "x": 0, "w": 56 }
+   ],
+   "lights": [
+    { "d": 300, "x": 0.3, "to": -0.3, "n": 6 },
+    { "d": 710, "x": 0.5225, "n": 4 },
+    { "d": 970, "x": 0.385, "n": 5 },
+    { "d": 1360, "x": -0.5225, "n": 4 },
+    { "d": 2035, "x": 0, "n": 4, "z": 26, "gap": 36 },
+    { "d": 2560, "x": 0.5225, "n": 4 },
+    { "d": 2820, "x": 0.385, "n": 5 },
+    { "d": 3360, "x": -0.5225, "n": 4 },
+    { "d": 4460, "x": -0.5225, "n": 4 },
+    { "d": 4720, "x": -0.385, "n": 5 },
+    { "d": 5110, "x": 0.5225, "n": 4 },
+    { "d": 5935, "x": 0, "n": 4, "z": 26, "gap": 36 },
+    { "d": 6460, "x": 0.5225, "n": 4 },
+    { "d": 6720, "x": 0.385, "n": 5 },
+    { "d": 7110, "x": -0.5225, "n": 4 },
+    { "d": 8310, "x": -0.5225, "n": 4 },
+    { "d": 8570, "x": -0.385, "n": 5 },
+    { "d": 9110, "x": 0.5225, "n": 4 },
+    { "d": 9785, "x": 0, "n": 4, "z": 26, "gap": 36 },
+    { "d": 10310, "x": 0.5225, "n": 4 },
+    { "d": 10570, "x": 0.385, "n": 5 },
+    { "d": 11030, "x": -0.3, "to": 0.3, "n": 8 }
+   ],
+   "scenery": [
+    { "frame": "w_crystal_a", "w": 46, "every": 190, "min": 16, "spread": 60 },
+    { "frame": "w_crystal_b", "w": 74, "every": 420, "min": 40, "spread": 90 },
+    { "frame": "w_bloom", "w": 60, "every": 360, "min": 30, "spread": 80 },
+    { "frame": "w_jelly", "w": 54, "every": 640, "min": 30, "spread": 70, "sink": -14 },
+    { "frame": "w_lamp", "w": 17, "every": 260, "min": 4, "spread": 4 },
+    {
+     "frame": "w_gate_nebulosa",
+     "w": 182,
+     "at": [ 8, 11800 ],
+     "noflip": true
     }
-   }
+   ]
   },
   {
    "id": "asteroides",
    "name": "Cinturão de Asteroides",
    "difficulty": "Difícil",
-   "tip": "Os asteroides vão e voltam: espere a brecha e guarde o escudo para o trecho estreito.",
+   "tip": "Use as rampas para voar por cima dos asteroides.",
    "cpuSkill": "hard",
    "music": "asteroides",
-   "width": 90,
+   "width": 118,
    "segments": [
-    {
-     "len": 650,
-     "curve": 0
-    },
-    {
-     "len": 800,
-     "curve": 10
-    },
-    {
-     "len": 650,
-     "curve": -10
-    },
-    {
-     "len": 500,
-     "curve": 0
-    },
-    {
-     "len": 800,
-     "curve": 11
-    },
-    {
-     "len": 650,
-     "curve": 0,
-     "width": 75
-    },
-    {
-     "len": 800,
-     "curve": -11,
-     "width": 75
-    },
-    {
-     "len": 500,
-     "curve": 0,
-     "width": 75
-    },
-    {
-     "len": 800,
-     "curve": 9
-    },
-    {
-     "len": 650,
-     "curve": -9
-    },
-    {
-     "len": 800,
-     "curve": 0
-    },
-    {
-     "len": 650,
-     "curve": 10
-    },
-    {
-     "len": 650,
-     "curve": -10
-    },
-    {
-     "len": 500,
-     "curve": 0
-    },
-    {
-     "len": 800,
-     "curve": -11
-    },
-    {
-     "len": 650,
-     "curve": 11
-    },
-    {
-     "len": 650,
-     "curve": 0
-    },
-    {
-     "len": 400,
-     "curve": -8
-    },
-    {
-     "len": 400,
-     "curve": 8
-    },
-    {
-     "len": 1800,
-     "curve": 0
-    }
+    { "len": 650, "curve": 0, "h": 30 },
+    { "len": 800, "curve": 9, "h": 80 },
+    { "len": 650, "curve": -9.5, "h": -90 },
+    { "len": 550, "curve": 0, "h": 60 },
+    { "len": 800, "curve": 10.5, "h": 60 },
+    { "len": 650, "curve": 0, "h": -90, "width": 96 },
+    { "len": 800, "curve": -10.5, "h": -40, "width": 96 },
+    { "len": 550, "curve": 0, "h": 70, "width": 96 },
+    { "len": 800, "curve": 9, "h": 50 },
+    { "len": 650, "curve": -9, "h": -80 },
+    { "len": 800, "curve": 0, "h": 60 },
+    { "len": 650, "curve": 10, "h": 40 },
+    { "len": 650, "curve": -10, "h": -90 },
+    { "len": 550, "curve": 0, "h": 50 },
+    { "len": 800, "curve": -10.5, "h": 70 },
+    { "len": 650, "curve": 10.5, "h": -60 },
+    { "len": 650, "curve": 0, "h": -50 },
+    { "len": 420, "curve": -8, "h": 20 },
+    { "len": 420, "curve": 8, "h": 20 },
+    { "len": 1500, "curve": 0, "h": -60 }
    ],
-   "length": 13300,
+   "length": 13990,
    "boosts": [
-    {
-     "d": 3990,
-     "x": 0,
-     "w": 28,
-     "len": 60
-    },
-    {
-     "d": 7980,
-     "x": -0.4,
-     "w": 26,
-     "len": 60
-    },
-    {
-     "d": 12600,
-     "x": -0.5,
-     "w": 26,
-     "len": 50
-    },
-    {
-     "d": 12900,
-     "x": 0.5,
-     "w": 26,
-     "len": 50
-    },
-    {
-     "d": 13200,
-     "x": -0.5,
-     "w": 26,
-     "len": 50
-    },
-    {
-     "d": 13500,
-     "x": 0.5,
-     "w": 26,
-     "len": 50
-    },
-    {
-     "d": 13800,
-     "x": -0.5,
-     "w": 26,
-     "len": 50
-    }
+    { "d": 3510, "x": 0, "w": 30, "len": 60 },
+    { "d": 6960, "x": -0.4, "w": 30, "len": 60 },
+    { "d": 12610, "x": -0.5, "w": 30, "len": 50 },
+    { "d": 12910, "x": 0.5, "w": 30, "len": 50 },
+    { "d": 13210, "x": -0.5, "w": 30, "len": 50 },
+    { "d": 13510, "x": 0.5, "w": 30, "len": 50 }
    ],
    "dust": [],
    "asteroids": [
-    {
-     "d": 1400,
-     "x": -0.3,
-     "amp": 0.45,
-     "speed": 1.1,
-     "phase": 0
-    },
-    {
-     "d": 2400,
-     "x": 0,
-     "amp": 0.45,
-     "speed": 1.35,
-     "phase": 1.3
-    },
-    {
-     "d": 3400,
-     "x": 0.3,
-     "amp": 0.45,
-     "speed": 1.6,
-     "phase": 2.6
-    },
-    {
-     "d": 4400,
-     "x": -0.3,
-     "amp": 0.45,
-     "speed": 1.85,
-     "phase": 3.9
-    },
-    {
-     "d": 5400,
-     "x": 0,
-     "amp": 0.45,
-     "speed": 1.1,
-     "phase": 5.2
-    },
-    {
-     "d": 6400,
-     "x": 0.3,
-     "amp": 0.45,
-     "speed": 1.35,
-     "phase": 6.5
-    },
-    {
-     "d": 7400,
-     "x": -0.3,
-     "amp": 0.45,
-     "speed": 1.6,
-     "phase": 7.8
-    },
-    {
-     "d": 8400,
-     "x": 0,
-     "amp": 0.45,
-     "speed": 1.85,
-     "phase": 9.1
-    },
-    {
-     "d": 9400,
-     "x": 0.3,
-     "amp": 0.45,
-     "speed": 1.1,
-     "phase": 10.4
-    },
-    {
-     "d": 10400,
-     "x": -0.3,
-     "amp": 0.45,
-     "speed": 1.35,
-     "phase": 11.7
-    }
+    { "d": 520, "x": -0.3, "amp": 0.5, "speed": 1.1, "phase": 0.0 },
+    { "d": 1150, "x": 0.1, "amp": 0.5, "speed": 1.35, "phase": 1.3 },
+    { "d": 1870, "x": 0, "amp": 0.5, "speed": 1.6, "phase": 2.6 },
+    { "d": 2390, "x": 0.1, "amp": 0.5, "speed": 1.85, "phase": 3.9 },
+    { "d": 3070, "x": 0, "amp": 0.5, "speed": 1.1, "phase": 5.2 },
+    { "d": 3830, "x": 0.0, "amp": 0.5, "speed": 1.35, "phase": 6.5 },
+    { "d": 5190, "x": 0, "amp": 0.5, "speed": 1.6, "phase": 7.8 },
+    { "d": 5870, "x": 0.1, "amp": 0.5, "speed": 1.85, "phase": 9.1 },
+    { "d": 6650, "x": -0.1, "amp": 0.5, "speed": 1.1, "phase": 10.4 },
+    { "d": 7420, "x": 0, "amp": 0.5, "speed": 1.35, "phase": 11.7 },
+    { "d": 8650, "x": 0.1, "amp": 0.5, "speed": 1.6, "phase": 13.0 },
+    { "d": 9970, "x": -0.1, "amp": 0.5, "speed": 1.85, "phase": 14.3 },
+    { "d": 11340, "x": 0, "amp": 0.5, "speed": 1.1, "phase": 15.6 }
    ],
-   "itemRows": [
-    1000,
-    3700,
-    6400,
-    9100,
-    12450,
-    12750,
-    13050,
-    13350,
-    13650,
-    13950
-   ],
-   "palette": {
-    "space": "#2A0B06",
-    "space2": "#7A2412",
-    "road": "#5A3A2E",
-    "roadAlt": "#503328",
-    "line": "#FFD9B0",
-    "shoulder": "#33201A",
-    "curbA": "#E23B3B",
-    "curbB": "#F4F4F4",
-    "boost": "#FFD23F",
-    "dust": "#A855F7",
-    "accent": "#FF8A3D"
-   },
+   "itemRows": [ 710, 2710, 5510, 7760, 9300, 12550, 12850, 13150, 13450 ],
+   "palette": { "space": "#2A0B06", "space2": "#ff8a3a", "road": "#8a6450", "roadAlt": "#7f5a48", "line": "#ffe0a0", "shoulder": "#c8743c", "curbA": "#ff7a1a", "curbB": "#fff0d0", "boost": "#FFD23F", "dust": "#A855F7", "accent": "#FF8A3D", "fog": "#b8481c", "groundA": "#7a3218", "groundB": "#652612" },
    "physics": {
     "gripFactor": 0.25,
-    "rubberAheadMax": 0.1,
+    "rubberAheadMax": 0.14,
     "formulas": {
-     "retain": [
-      0.6,
-      0.025
-     ],
-     "stun": [
-      0.95,
-      -0.045
-     ],
-     "accel": [
-      0.82,
-      0.095
-     ]
+     "retain": [ 0.6, 0.025 ],
+     "stun": [ 0.95, -0.045 ],
+     "accel": [ 0.82, 0.095 ]
+    },
+    "driftEdgeHelp": 0.25
+   },
+   "ramps": [
+    { "d": 2250, "x": 0, "w": 46 },
+    { "d": 5050, "x": 0, "w": 42 },
+    { "d": 7280, "x": 0, "w": 46 },
+    { "d": 11200, "x": 0, "w": 46 }
+   ],
+   "lights": [
+    { "d": 250, "x": -0.4, "to": 0.4, "n": 6 },
+    { "d": 870, "x": 0.5, "n": 6 },
+    { "d": 1670, "x": -0.5, "n": 6 },
+    { "d": 2305, "x": 0, "n": 4, "z": 26, "gap": 36 },
+    { "d": 2870, "x": 0.5, "n": 6 },
+    { "d": 4320, "x": -0.5, "n": 6 },
+    { "d": 5105, "x": 0, "n": 4, "z": 26, "gap": 36 },
+    { "d": 5670, "x": 0.5, "n": 6 },
+    { "d": 6470, "x": -0.5, "n": 6 },
+    { "d": 7335, "x": 0, "n": 4, "z": 26, "gap": 36 },
+    { "d": 7920, "x": 0.5, "n": 6 },
+    { "d": 8570, "x": -0.5, "n": 6 },
+    { "d": 9770, "x": -0.5, "n": 6 },
+    { "d": 10570, "x": 0.5, "n": 6 },
+    { "d": 11255, "x": 0, "n": 4, "z": 26, "gap": 36 },
+    { "d": 12670, "x": -0.5, "n": 4 },
+    { "d": 12970, "x": 0.5, "n": 4 },
+    { "d": 13270, "x": -0.5, "n": 4 },
+    { "d": 13570, "x": 0.5, "n": 4 }
+   ],
+   "scenery": [
+    { "frame": "w_rock_a", "w": 54, "every": 170, "min": 14, "spread": 70 },
+    { "frame": "w_rock_b", "w": 96, "every": 480, "min": 52, "spread": 90 },
+    { "frame": "w_vent", "w": 50, "every": 520, "min": 24, "spread": 70 },
+    { "frame": "w_lantern", "w": 17, "every": 240, "min": 4, "spread": 4 },
+    { "frame": "w_drill", "w": 80, "every": 1300, "min": 50, "spread": 60 },
+    {
+     "frame": "w_gate_asteroides",
+     "w": 170,
+     "at": [ 8, 13990 ],
+     "noflip": true
     }
-   }
+   ]
   }
  ]
 }

@@ -32,8 +32,9 @@ function harness(opts = {}) {
   let clock = 0, taps = 0;
   const input = createInput({ surface, itemButton: button, unitPx: () => 2, onTap: () => taps++, now: () => clock, ...opts });
   const ev = (type, id, x) => handlers[type]({ type, pointerId: id, clientX: x, target: null });
+  const evAt = (type, id, x, y) => handlers[type]({ type, pointerId: id, clientX: x, clientY: y, target: null });
   const key = (type, k) => win[type]({ key: k, repeat: false, preventDefault() {} });
-  return { input, ev, key, tick: (ms) => { clock += ms; }, taps: () => taps, out: { steer: 0, useItem: false } };
+  return { input, ev, evAt, key, tick: (ms) => { clock += ms; }, taps: () => taps, out: { steer: 0, useItem: false } };
 }
 
 test('drag steers relative to the landing point; lifting straightens', () => {
@@ -83,4 +84,13 @@ test('keyboard ramps to full lock in a few frames and overrides touch while held
   assert.equal(h.out.steer, 0);
   h.key('keydown', ' ');
   assert.equal(h.input.read(h.out).useItem, true);
+});
+
+test('an upward flick uses the power, also while steering, and never the item', () => {
+  const h = harness();
+  const mv = (x, y) => h.input && h.evAt('pointermove', 1, x, y);
+  h.evAt('pointerdown', 1, 200, 500); h.tick(60); mv(210, 480); h.tick(60); mv(212, 455);
+  let r = h.input.read(h.out); assert.equal(r.usePower, true); assert.equal(r.held, true);
+  h.tick(20); h.evAt('pointerup', 1, 212, 455);
+  r = h.input.read(h.out); assert.equal(r.usePower, false, 'consumed'); assert.equal(r.useItem, false); assert.equal(r.held, false);
 });

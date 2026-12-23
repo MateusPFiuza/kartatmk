@@ -5,16 +5,16 @@ import { centerAt, slopeAt, halfAt, elevAt } from '../engine/track.js';
 import { view } from './view.js';
 
 // ---------- câmera (unidades da pista) ----------
-const PLAYER_SCALE = 2.45;     // px do jogo por unidade da pista na altura do jogador (com largura 264)
-const CAM_H = 62;              // altura da câmera
+const PLAYER_SCALE = 3.0;     // px do jogo por unidade da pista na altura do jogador (com largura 264)
+const CAM_H = 50;              // altura da câmera
 const HORIZON = 0.40;          // linha do horizonte (fração da altura da tela)
 const Z_NEAR = 26, Z_FAR = 1900, N = 170;
 const BEND = 1.55;             // exagero visual das curvas
 const FOGS = 10;
 const MAX_SPRITES = 220, MAX_PARTICLES = 220;
 // largura de cada objeto em unidades da pista
-const WORLD_W = { box: 21, asteroid: 33, hole: 34, comet: 17, light: 11, shield: 44, flame: 11 };
-const KART_W = 32;   // largura do kart na pista; o quadro pode ter margem em volta (atlas.kartPx)
+const WORLD_W = { box: 18, asteroid: 29, hole: 30, comet: 15, light: 10, shield: 36, flame: 9 };
+const KART_W = 26;   // largura do kart na pista; o quadro pode ter margem em volta (atlas.kartPx)
 
 const zs = new Float32Array(N);
 for (let i = 0; i < N; i++) zs[i] = Z_NEAR * Math.pow(Z_FAR / Z_NEAR, i / (N - 1));
@@ -226,7 +226,7 @@ export function createRenderer(canvas, assets) {
     const ox = ((Math.round(turn) % bw) + bw) % bw, oy = bh - Math.round(cam.hy) - 6;
     const n = Math.min(H, rows);
     for (let y = 0; y < n; y++) {
-      let r = y + oy; if (r < 0) r = 0; else if (r >= bh) r = bh - 1;
+      let r = y + oy; if (r < 0) r = Math.min(bh - 1, -r); else if (r >= bh) r = Math.max(0, 2 * bh - 2 - r);
       const base = y * W, sb = r * bw;
       let x = 0, u = ox;
       while (x < W) { const len = Math.min(W - x, bw - u); buf.set(src.subarray(sb + u, sb + u + len), base + x); x += len; u = 0; }
@@ -290,6 +290,8 @@ export function createRenderer(canvas, assets) {
       blit('shield', x, y + w * 0.06, WORLD_W.shield * s, cl);
       ctx.globalAlpha = 1;
     }
+    if (k.emoteT > 0 && k.z <= 0 && s > 0.5 && !k.isPlayer) blit('emote_' + k.emote, x + w * 0.3, y - w * 0.95 - Math.abs(Math.sin(k.emoteT * 7)) * w * 0.08, w * 0.34, cl);
+    if (k.slipT > 0.15 && k.isPlayer) windLines(x, y, w, t, k.slipT);
     if (k.stunT > 0 && s > 0.6) {
       for (let i = 0; i < 4; i++) {
         const a = t * 8 + i * 1.571, r = Math.max(1, Math.round(s * 0.9));
@@ -297,6 +299,15 @@ export function createRenderer(canvas, assets) {
         ctx.fillStyle = i & 1 ? '#7fe8ff' : '#ffd23f';
         ctx.fillRect(px - r, py, r * 2 + 1, 1 + (r >> 1)); ctx.fillRect(px, py - r, 1 + (r >> 1), r * 2 + 1);
       }
+    }
+  }
+
+  /** Vácuo: fios de vento passando pelos lados do kart, mais fortes quanto mais perto do turbo. */
+  function windLines(x, y, w, t, f) {
+    ctx.fillStyle = `rgba(220,245,255,${(0.25 + 0.6 * f).toFixed(2)})`;
+    for (let i = 0; i < 6; i++) {
+      const sd = i & 1 ? 1 : -1, ph = (t * 3 + i * 0.29) % 1, len = Math.round(w * (0.12 + 0.2 * f));
+      ctx.fillRect(Math.round(x + sd * w * (0.42 + 0.1 * (i >> 1) + ph * 0.1)), Math.round(y - w * 0.9 + ph * w * 0.9), 2, len);
     }
   }
 
@@ -325,6 +336,7 @@ export function createRenderer(canvas, assets) {
     for (const a of track.asteroids) add(a.d, 2, a);
     for (const b of track.boxes) if (b.respawn <= 0) add(b.d, 1, b);
     for (const l of track.lights) if (!(l.taken > 0)) add(l.d, 6, l);
+    for (const r of track.ramps) add(r.d + r.len, 8, r);
     for (const p of props) { if (p.d > far) break; add(p.d, 7, p); }
     for (let i = 0; i < n; i++) order[i] = i;
     for (let i = 1; i < n; i++) {
@@ -334,6 +346,11 @@ export function createRenderer(canvas, assets) {
     }
     for (let o = 0; o < n; o++) {
       const sp = sprites[order[o]], r = sp.ref;
+      if (sp.kind === 8) {   // rampa: a borda da frente fica no chão e a de trás levanta
+        const p = project(r.d, r.x);
+        if (p.ok) blit('ramp', p.x, p.y + 3 * p.s, (r.w + 4) * p.s, p.clip);
+        continue;
+      }
       if (sp.kind === 7) {
         const p = project(r.d, r.side ? r.side * (halfAt(track, r.d) + race.physics.shoulder + r.x) : r.x);
         if (p.ok) blit(r.k.frames ? r.k.frames[(t * (r.k.fps || 6) | 0) % r.k.frames.length] : r.k.frame, p.x, p.y + (r.k.sink || 0) * p.s, r.k.w * p.s, p.clip, r.flip && !r.k.noflip);

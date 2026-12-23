@@ -5,7 +5,7 @@ const midiHz = (m) => 440 * Math.pow(2, (m - 69) / 12);
 
 export function createAudio({ muted = false } = {}) {
   let ac = null, master = null, musicBus = null, sfxBus = null, noise = null;
-  let isMuted = muted, song = null, step = 0, nextTime = 0, timer = null;
+  let isMuted = muted, song = null, tempo = 1, motor = null, step = 0, nextTime = 0, timer = null;
   const leadState = { osc: null, gain: null }, bassState = { osc: null, gain: null };
 
   function unlock() {
@@ -49,7 +49,7 @@ export function createAudio({ muted = false } = {}) {
 
   // music: notes are scheduled ~120 ms ahead on a 25 ms timer
   function scheduleStep(t) {
-    const S = song, dur = 60 / S.bpm / 4;
+    const S = song, dur = 60 / S.bpm / 4 / tempo;
     const L = S.lead[step % S.lead.length];
     if (L > 0) {
       let len = 1; while (S.lead[(step + len) % S.lead.length] === -1 && len < 16) len++;
@@ -57,6 +57,10 @@ export function createAudio({ muted = false } = {}) {
     }
     const B = S.bass[step % S.bass.length];
     if (B > 0) tone(midiHz(B), t, dur * 0.9, S.bassWave, S.bassWave === 'triangle' ? 0.32 : 0.12, musicBus);
+    if (S.chords) {   // arpejo de fundo, com a terça e a quinta passeando em uma oitava acima
+      const c = S.chords[Math.floor(step / 16) % S.chords.length], i = step % 4;
+      tone(midiHz(c[i === 3 ? 1 : i] + 12), t, dur * 0.8, 'square', step % 16 ? 0.028 : 0.04, musicBus);
+    }
     const D = S.drums[step % S.drums.length];
     if (D === 'k') tone(150, t, 0.12, 'sine', 0.5, musicBus, 45);
     else if (D === 's') hit(t, 0.12, 0.22, musicBus, 1200);
@@ -68,7 +72,7 @@ export function createAudio({ muted = false } = {}) {
     step = 0; nextTime = ac.currentTime + 0.06;
     timer = setInterval(() => {
       if (!song) return;
-      const dur = 60 / song.bpm / 4;
+      const dur = 60 / song.bpm / 4 / tempo;
       while (nextTime < ac.currentTime + 0.12) { scheduleStep(nextTime); nextTime += dur; }
     }, 25);
   }
@@ -80,6 +84,28 @@ export function createAudio({ muted = false } = {}) {
     if (ac && song) startScheduler();
   }
   function stopMusic() { if (timer) clearInterval(timer); timer = null; song = null; }
+
+  // motor: duas ondas graves que sobem com a velocidade; pneus: ruído filtrado que só aparece na derrapagem
+  function buildMotor() {
+    const a = ac.createOscillator(), b = ac.createOscillator(), lp = ac.createBiquadFilter(), g = ac.createGain();
+    a.type = 'sawtooth'; b.type = 'square'; lp.type = 'lowpass'; lp.frequency.value = 420; g.gain.value = 0;
+    a.connect(lp); b.connect(lp); lp.connect(g); g.connect(sfxBus); a.start(); b.start();
+    const n = ac.createBufferSource(), bp = ac.createBiquadFilter(), ng = ac.createGain();
+    n.buffer = noise; n.loop = true; bp.type = 'bandpass'; bp.frequency.value = 1700; bp.Q.value = 5; ng.gain.value = 0;
+    n.connect(bp); bp.connect(ng); ng.connect(sfxBus); n.start();
+    return { a, b, lp, g, bp, ng };
+  }
+  function engine(speed, boost, skid, rough) {
+    if (!ac) return;
+    if (!motor) { if (speed <= 0) return; motor = buildMotor(); }
+    const t = ac.currentTime, f = 42 + 74 * speed + (boost ? 26 : 0);
+    motor.a.frequency.setTargetAtTime(f, t, 0.06); motor.b.frequency.setTargetAtTime(f * 0.502, t, 0.06);
+    motor.lp.frequency.setTargetAtTime(300 + 420 * speed + (boost ? 500 : 0), t, 0.08);
+    motor.g.gain.setTargetAtTime(speed > 0 ? 0.085 : 0, t, 0.08);
+    motor.bp.frequency.setTargetAtTime(skid ? 1750 : 480, t, 0.03);
+    motor.ng.gain.setTargetAtTime(skid ? 0.16 : rough ? 0.22 : 0, t, 0.04);
+  }
+  function setTempo(v) { tempo = v; }
 
   const SFX = {
     click: (t) => tone(660, t, 0.06, 'square', 0.12, sfxBus),
@@ -97,6 +123,19 @@ export function createAudio({ muted = false } = {}) {
     pulse: (t) => { tone(880, t, 0.5, 'square', 0.1, sfxBus, 220); tone(660, t, 0.5, 'square', 0.08, sfxBus, 165); },
     pulsed: (t) => tone(330, t, 0.3, 'square', 0.1, sfxBus, 160),
     hit: (t) => { hit(t, 0.25, 0.3, sfxBus); tone(400, t, 0.35, 'square', 0.14, sfxBus, 90); },
+    spark1: (t) => tone(620, t, 0.1, 'square', 0.09, sfxBus, 820),
+    spark2: (t) => tone(820, t, 0.11, 'square', 0.1, sfxBus, 1100),
+    spark3: (t) => { tone(1100, t, 0.12, 'square', 0.11, sfxBus, 1500); tone(1650, t + 0.05, 0.12, 'triangle', 0.1, sfxBus); },
+    driftboost: (t) => { tone(260, t, 0.4, 'sawtooth', 0.14, sfxBus, 1050); hit(t, 0.3, 0.12, sfxBus, 900); },
+    jump: (t) => tone(300, t, 0.35, 'triangle', 0.22, sfxBus, 900),
+    trick: (t) => { [784, 988, 1318].forEach((f, i) => tone(f, t + i * 0.055, 0.09, 'square', 0.12, sfxBus)); },
+    slip: (t) => { hit(t, 0.45, 0.2, sfxBus, 1500); tone(420, t, 0.4, 'triangle', 0.14, sfxBus, 1100); },
+    // as luzes sobem de nota conforme o medidor enche
+    light: (t, v) => { const n = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24][Math.min(10, Math.floor(v * 10))]; tone(midiHz(74 + n), t, 0.09, 'square', 0.09, sfxBus); tone(midiHz(86 + n), t + 0.03, 0.1, 'triangle', 0.07, sfxBus); },
+    nearmiss: (t) => tone(1500, t, 0.16, 'triangle', 0.14, sfxBus, 700),
+    powerready: (t) => { [72, 79, 84, 88].forEach((m, i) => tone(midiHz(m), t + i * 0.07, 0.16, 'triangle', 0.17, sfxBus)); },
+    power: (t) => { [60, 67, 72, 76, 79, 84].forEach((m, i) => tone(midiHz(m), t + i * 0.045, 0.5, 'square', 0.08, sfxBus)); tone(180, t, 0.9, 'sawtooth', 0.13, sfxBus, 1300); hit(t, 0.5, 0.14, sfxBus, 700); },
+    lastlap: (t) => { [79, 79, 84].forEach((m, i) => tone(midiHz(m), t + i * 0.13, i === 2 ? 0.35 : 0.1, 'square', 0.14, sfxBus)); },
     bump: (t) => hit(t, 0.07, 0.15, sfxBus, 300),
     finish: (t) => { [72, 76, 79, 84].forEach((m, i) => tone(midiHz(m), t + i * 0.1, 0.18, 'square', 0.15, sfxBus)); },
     victory: (t) => {
@@ -104,11 +143,11 @@ export function createAudio({ muted = false } = {}) {
       for (const [m, dt] of seq) { tone(midiHz(m), t + dt, 0.22, 'square', 0.15, sfxBus); tone(midiHz(m - 12), t + dt, 0.22, 'triangle', 0.2, sfxBus); }
     },
   };
-  function sfx(name) {
+  function sfx(name, v = 0) {
     if (!ac || isMuted) return;
     const f = SFX[name];
-    if (f) f(ac.currentTime + 0.005);
+    if (f) f(ac.currentTime + 0.005, v);
   }
 
-  return { unlock, setMuted, isMuted: () => isMuted, playMusic, stopMusic, sfx, unlocked: () => !!ac };
+  return { unlock, engine, setTempo, setMuted, isMuted: () => isMuted, playMusic, stopMusic, sfx, unlocked: () => !!ac };
 }

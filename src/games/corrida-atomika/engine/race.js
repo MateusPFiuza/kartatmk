@@ -5,10 +5,12 @@ import { curvAt, halfAt } from './track.js';
 import { rankKarts } from './scoring.js';
 import { rollItem } from './items.js';
 import { aiControl, aiUseItem, AUTO_ITEM_SKILL } from './ai.js';
+import { updateDrift, lateralSpeed, updateAir, updateSlip, updateLights, nearMiss, doTrick, usePower, hasWind, inAir, addLight, react, LIGHT_GAIN } from './moves.js';
 
 export const COUNTDOWN = 0, RUNNING = 1, DONE = 2;
 export const MAX_PROJECTILES = 16, MAX_TRAPS = 16, MAX_EVENTS = 64;
-const KART_LEN = 12, KART_WIDTH = 14;
+const KART_LEN = 15, KART_WIDTH = 19;
+const LAST_STRETCH = 0.8;   // fração da pista em que começa a reta final
 const ITEM_ORDER = ['turbo', 'shield', 'comet', 'blackhole', 'pulse'];
 // optional physics knobs (phases.json "physics"); these defaults keep older data files working
 const num = (v, def) => (typeof v === 'number' ? v : def);
@@ -24,10 +26,10 @@ export function createRace({ phase, track, roster, playerIndex = -1, physics, cp
       item: null, boostT: 0, shieldT: 0, stunT: 0, pulseT: 0, invulnT: 0, spin: 0,
       z: 0, vz: 0, landT: 0, trickT: 0, trickMax: 0.5, tricked: false,          // salto e manobra
       driftDir: 0, driftT: 0, driftLevel: 0, lockT: 0,                          // derrapagem
-      slipT: 0, light: 0, powerT: 0, emote: '', emoteT: 0,                      // vácuo, medidor de luz (0..1), poder, reação
+      slipT: 0, slipCd: 0, air: false, light: 0, powerT: 0, emote: '', emoteT: 0,                      // vácuo, medidor de luz (0..1), poder, reação
       offTrack: false, inDust: false, finished: false, finishTime: 0, pos: i + 1,
       startTapped: false, startTries: 0,
-      ai: { lane: 0, laneT: 0, steer: 0, itemT: 0, rubber: 1 },
+      ai: { lane: 0, laneT: 0, steer: 0, itemT: 0, rubber: 1, drift: 0, curve: 0, trick: false, powerT: 0 },
     };
   });
   const projectiles = Array.from({ length: MAX_PROJECTILES }, () => ({ active: false, owner: -1, d: 0, x: 0, v: 0, t: 0, target: -1 }));
@@ -36,6 +38,7 @@ export function createRace({ phase, track, roster, playerIndex = -1, physics, cp
   return {
     phase, track, physics, skill: cpuSkill, itemsCfg, rng, karts, playerIndex,
     projectiles, traps, events, eventCount: 0,
+    lastStretch: false,
     playerAutoItem: false,   // accessibility option: the game uses the player's item at a sensible moment
     order: new Int8Array(karts.length),
     state: COUNTDOWN, countdown: startDelay, t: 0, finishedCount: 0,
@@ -80,7 +83,11 @@ function giveStartBoost(race, k) {
   emit(race, 'startboost', k.i);
 }
 
-/** input: { steer: -1..1, useItem: bool } for the player kart (ignored when playerIndex < 0). */
+/**
+ * input (player kart, ignored when playerIndex < 0): { steer: -1..1, useItem, usePower, held, drift }.
+ * held = the finger is still down (keeps a drift alive; without it, any steering counts as held).
+ * drift = -1, 0 or 1 asks for a drift directly (autopilot and simulated players); leave it out for a person.
+ */
 export function stepRace(race, dt, input) {
   if (race.state === DONE) return;
   const { karts } = race;
@@ -105,11 +112,17 @@ export function stepRace(race, dt, input) {
     const k = karts[i];
     if (k.isPlayer && !k.finished) {
       k.steer = input ? input.steer : 0;
-      if (input && input.useItem) useItem(race, k);
+      if (input && input.useItem && !doTrick(race, k)) { if (k.item) useItem(race, k); else usePower(race, k); }
       else if (race.playerAutoItem && k.item) aiUseItem(race, k, dt, AUTO_ITEM_SKILL);
+      if (input && input.usePower) usePower(race, k);
+      updateDrift(race, k, dt, k.steer, input ? input.held ?? Math.abs(k.steer) > 0.1 : false, input?.drift ?? null);
     } else {
       aiControl(race, k, dt);
-      if (!k.finished) aiUseItem(race, k, dt);
+      if (!k.finished) {
+        aiUseItem(race, k, dt);
+        if (k.light >= 1 && (k.ai.powerT += dt) > 1.5) { k.ai.powerT = 0; usePower(race, k); }
+      }
+      updateDrift(race, k, dt, k.steer, true, k.finished ? 0 : k.ai.drift);
     }
     moveKart(race, k, dt);
   }
@@ -119,7 +132,14 @@ export function stepRace(race, dt, input) {
   rankKarts(karts, race.order);
   if (race.playerIndex >= 0) {
     const pos = karts[race.playerIndex].pos;
-    if (pos !== race.playerPos) { emit(race, pos > race.playerPos ? 'poslost' : 'posgain', race.playerIndex, pos, race.playerPos); race.playerPos = pos; }
+    const me = karts[race.playerIndex];
+    if (!race.lastStretch && me.d > race.track.length * LAST_STRETCH) { race.lastStretch = true; emit(race, 'lastlap', me.i); }
+    if (pos !== race.playerPos) { emit(race, pos > race.playerPos ? 'poslost' : 'posgain', race.playerIndex, pos, race.playerPos);
+      // o rival da ultrapassagem reage: suor se ficou para trás, música se passou
+      const rival = karts[race.order[pos > race.playerPos ? pos - 2 : pos]];
+      if (race.t > 3 && rival && Math.abs(rival.d - me.d) < 200) react(rival, pos > race.playerPos ? (rival.i & 1 ? 'musica' : 'feliz') : 'suor');
+      race.playerPos = pos;
+    }
   }
   updateRubberBand(race);
   if (race.finishedCount >= karts.length) { race.state = DONE; emit(race, 'done', -1); }
@@ -144,25 +164,29 @@ function moveKart(race, k, dt) {
   if (k.pulseT > 0) { maxV *= 1 - race.itemsCfg.items.pulse.speedPenalty; k.pulseT -= dt; }
   if (k.shieldT > 0) { k.shieldT -= dt; if (k.shieldT <= 0) emit(race, 'shieldoff', k.i); }
   if (k.invulnT > 0) k.invulnT -= dt;
+  if (k.powerT > 0) k.powerT -= dt;
+  if (k.emoteT > 0) k.emoteT -= dt;
+  const air = inAir(k), wind = hasWind(k), free = air || wind;   // no ar ou com o poder do vento, curva e terreno não seguram
 
   // grip limit: on a curve no kart can go faster than its lateral grip allows (depends on Control, not on Speed).
   // A turbo raises the limit a little, so using it in a curve is still felt (and the stronger drift is the price).
   const cAbs = Math.abs(curvAt(tr, k.d + k.v * 0.25));
-  if (cAbs > 1e-6) {
+  if (cAbs > 1e-6 && !free) {
     let vGrip = Math.sqrt(P.gripFactor * st.lateral / cAbs);
+    if (k.driftDir) vGrip *= num(P.driftGrip, 1.05);
     if (k.boostT > 0) vGrip *= 1 + race.itemsCfg.items.turbo.speedBonus * num(P.turboGripShare, 0);
     if (vGrip < maxV) maxV = vGrip;
   }
   // CPU difficulty and rubber banding apply after the grip limit, so they also count on curves
   if (!k.isPlayer) maxV *= race.skill.speedFactor * k.ai.rubber;
   const half = halfAt(tr, k.d);
-  k.offTrack = Math.abs(k.x) > half + 3;
-  if (k.offTrack) maxV *= 1 - (1 - P.offTrackFactor) * st.roughTake;
+  k.offTrack = !air && Math.abs(k.x) > half + 3;
+  if (k.offTrack && !wind) maxV *= 1 - (1 - P.offTrackFactor) * st.roughTake;
   k.inDust = false;
-  for (const z of tr.dust) {
+  if (!free) for (const z of tr.dust) {
     if (k.d >= z.d && k.d <= z.d + z.len && Math.abs(k.x - z.x) < z.w / 2 + 4) { k.inDust = true; maxV *= 1 - (1 - num(P.dustFactor, 0.65)) * st.roughTake; break; }
   }
-  for (const b of tr.boosts) {
+  if (!air) for (const b of tr.boosts) {
     if (k.d >= b.d && k.d <= b.d + b.len && Math.abs(k.x - b.x) < b.w / 2 + 3) {
       if (k.boostT < P.boostPadSeconds * 0.5) emit(race, 'pad', k.i);
       if (k.boostT < P.boostPadSeconds) k.boostT = P.boostPadSeconds;
@@ -188,7 +212,8 @@ function moveKart(race, k, dt) {
   const cHere = curvAt(tr, k.d);
   let drift = cHere * k.v * k.v * P.centrifugal;
   if (k.isPlayer) drift *= 1 - num(P.playerDriftAssist, 0);
-  k.x += (steer * st.lateral - drift + k.bumpV) * dt;
+  if (air) drift = 0;
+  k.x += (lateralSpeed(race, k, steer) - drift + k.bumpV) * dt;
   k.bumpV *= Math.max(0, 1 - 8 * dt);
   const lim = half + P.shoulder;
   if (k.x > lim) k.x = lim; else if (k.x < -lim) k.x = -lim;
@@ -197,7 +222,11 @@ function moveKart(race, k, dt) {
   // (path length per unit of centerline = 1 - curvature * x). Cutting the inside really pays off.
   let pathRatio = 1 - cHere * k.x * num(P.insideLine, 0);
   if (pathRatio < 0.9) pathRatio = 0.9; else if (pathRatio > 1.1) pathRatio = 1.1;
-  k.d += k.v * dt / pathRatio;
+  const step = k.v * dt / pathRatio;
+  k.d += step;
+  updateAir(race, k, dt);
+  updateSlip(race, k, dt);
+  updateLights(race, k, dt);
   if (!k.finished && k.d >= tr.length) {
     k.finished = true;
     k.finishTime = race.t - (k.d - tr.length) / Math.max(1, k.v);
@@ -206,6 +235,7 @@ function moveKart(race, k, dt) {
   }
 
   // item boxes
+  if (air) return;
   for (const b of tr.boxes) {
     if (b.respawn > 0) continue;
     if (Math.abs(k.d - b.d) < 8 && Math.abs(k.x - b.x) < 11) {
@@ -221,12 +251,15 @@ function moveKart(race, k, dt) {
   const hf = num(P.hazardForgive, 0);
   for (const a of tr.asteroids) {
     if (Math.abs(k.d - a.d) < a.r + 5 - hf && Math.abs(k.x - a.x) < a.r + 6 - hf) hitKart(race, k, null, 'asteroid');
+    else nearMiss(race, k, a, step);
   }
 }
 
 export function hitKart(race, k, stunSeconds, cause) {
   if (k.invulnT > 0 || k.finished) return false;
   if (k.shieldT > 0) { k.shieldT = 0; k.invulnT = 0.4; emit(race, 'shieldblock', k.i); return false; }
+  addLight(race, k, LIGHT_GAIN.hit);
+  react(k, 'susto');
   k.v *= k.st.retain;
   k.stunT = stunSeconds ?? k.st.stunSeconds;
   k.boostT = 0;
@@ -265,21 +298,25 @@ function freeSlot(pool) {
   return null;
 }
 
+/** Quem está com um poder ativo empurra os outros com mais força; "force" quase não é empurrado. */
+const push = (by, on) => (by.powerT > 0 ? 1.6 : 1) * (on.powerT > 0 && on.char.power?.effect === 'force' ? 0.25 : 1);
+
 function collideKarts(race) {
   const ks = race.karts, P = race.physics;
   for (let a = 0; a < ks.length; a++) {
     for (let b = a + 1; b < ks.length; b++) {
       const A = ks[a], B = ks[b];
+      if (inAir(A) || inAir(B)) continue;
       const dd = A.d - B.d, dx = A.x - B.x;
       if (dd > -KART_LEN && dd < KART_LEN && dx > -KART_WIDTH && dx < KART_WIDTH) {
         const s = dx >= 0 ? 1 : -1;
         const overlap = (KART_WIDTH - Math.abs(dx)) / 2;
         // the sturdier kart (higher Resistance -> lower bumpTake) moves less and keeps more speed
-        const ta = A.st.bumpTake, tb = B.st.bumpTake, sum = ta + tb;
+        const ta = A.st.bumpTake * push(B, A), tb = B.st.bumpTake * push(A, B), sum = ta + tb;
         A.x += s * overlap * 2 * ta / sum; B.x -= s * overlap * 2 * tb / sum;
         A.bumpV = s * P.bumpPush * ta; B.bumpV = -s * P.bumpPush * tb;
         const back = dd >= 0 ? B : A;
-        back.v *= 1 - P.bumpSpeedLoss * back.st.bumpTake;
+        if (!(back.powerT > 0)) back.v *= 1 - P.bumpSpeedLoss * back.st.bumpTake;
         if (A.isPlayer || B.isPlayer) emit(race, 'bump', A.isPlayer ? A.i : B.i);
       }
     }
@@ -308,7 +345,7 @@ function updateProjectiles(race, dt) {
     p.d += p.v * dt;
     for (const o of race.karts) {
       if (o.i === p.owner) continue;
-      if (Math.abs(o.d - p.d) < 10 && Math.abs(o.x - p.x) < 10) {
+      if (!inAir(o) && Math.abs(o.d - p.d) < 10 && Math.abs(o.x - p.x) < 10) {
         hitKart(race, o, C.stunSeconds, 'comet');
         p.active = false;
         emit(race, 'cometHit', o.i, p.d, p.x);
@@ -327,7 +364,7 @@ function updateTraps(race, dt) {
     if (tp.t <= 0) { tp.active = false; continue; }
     for (const o of race.karts) {
       if (o.i === tp.owner && life - tp.t < 1) continue;   // grace time for the one who dropped it
-      if (o.finished || (o.invulnT > 0 && o.shieldT <= 0)) continue;   // a kart still recovering drives over it harmlessly
+      if (inAir(o) || o.finished || (o.invulnT > 0 && o.shieldT <= 0)) continue;   // a kart still recovering drives over it harmlessly
       if (Math.abs(o.d - tp.d) < B.radius && Math.abs(o.x - tp.x) < B.radius + 5) {
         if (hitKart(race, o, null, 'blackhole') || o.shieldT === 0) { tp.active = false; emit(race, 'trapHit', o.i, tp.d, tp.x); break; }
       }

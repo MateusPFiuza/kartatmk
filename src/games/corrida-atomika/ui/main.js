@@ -232,7 +232,7 @@ function beginRace() {
   race = startPhase(champ);
   race.playerAutoItem = params.get('autoitem') === '1' || lsGet('corrida-atomika:auto-item') === '1';   // optional aid
   renderer.setPhase(race.phase, race.track);
-  hud.reset();
+  hud.reset(); fx.reset();
   acc = 0; afterFinish = 0; lastItem = undefined; paused = false; prevPos = 99; posToastT = 0;
   setItemButton(null);
   toast('');
@@ -395,9 +395,11 @@ function frame(now) {
       if (me.finished && race.state !== DONE) { afterFinish += realDt; if (afterFinish > 2.5) acc += realDt * 6; }
       let steps = 0;
       while (acc >= DT && steps < 60) {
-        input.read(inp);
+        input.read(inp); inp.drift = null;
         if (AUTOPILOT && race.state === RUNNING && !me.finished) {
-          aiControl(race, me, DT); inp.steer = me.steer;
+          aiControl(race, me, DT); inp.steer = me.steer; inp.drift = me.ai.drift;
+          if (me.air && !me.tricked && me.vz < 40) inp.useItem = true;
+          if (me.light >= 1 && race.rng.next() < 0.01) inp.usePower = true;
           if (me.item && tut.step !== 'item') { me.isPlayer = false; aiUseItem(race, me, DT); me.isPlayer = true; }
           else if (me.item && tut.t > 1.5) inp.useItem = true;   // autopilot "reads" the tip, then taps the button
         }
@@ -407,10 +409,12 @@ function frame(now) {
       }
       if (afterFinish > 12 && race.state !== DONE) forceFinish(race);
       handleEvents(race);
+      fx.update(race, me, true);
       if (me.item !== lastItem) { lastItem = me.item; setItemButton(me.item); }
       positionFeedback(me, realDt);
       tutUpdate(realDt * TIME_SCALE);
     }
+    if (paused) fx.update(race, race.karts[race.playerIndex], false);
     renderer.draw(race, race.karts[race.playerIndex], race.t, paused ? 0 : realDt);
     if (race.state === DONE && !paused && afterFinish > 0.5) endRace();
     else if (race.state === DONE) afterFinish += realDt;

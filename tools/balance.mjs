@@ -36,9 +36,9 @@ export function runBalance(data, racesPerPhase = 300, seed = 2026, only = null) 
 // Simulated human players: the player kart is driven by the CPU logic with a weaker or stronger skill profile plus
 // steering noise (a shaky thumb). Used to tune difficulty: Órbita easy to win, Nebulosa medium, Asteroides hard.
 export const PLAYER_PROFILES = {
-  iniciante: { steerGain: 1.6, reaction: 3.5, laneSpread: 0.3, lineSkill: 0, hazardSkill: 0.3, boxSeek: 0.15, itemUse: 0.5, startBoostChance: 0, noise: 0.45 },
-  medio: { steerGain: 2.5, reaction: 6, laneSpread: 0.3, lineSkill: 0.4, hazardSkill: 0.6, boxSeek: 0.4, itemUse: 0.8, startBoostChance: 0.3, noise: 0.2 },
-  bom: { steerGain: 3.6, reaction: 11, laneSpread: 0.2, lineSkill: 0.85, hazardSkill: 0.9, boxSeek: 0.8, itemUse: 1, startBoostChance: 0.9, noise: 0.06 },
+  iniciante: { steerGain: 1.6, reaction: 3.5, laneSpread: 0.3, lineSkill: 0, hazardSkill: 0.3, boxSeek: 0.15, itemUse: 0.5, startBoostChance: 0, noise: 0.45, driftSkill: 0.15, trick: 0.1 },
+  medio: { steerGain: 2.5, reaction: 6, laneSpread: 0.3, lineSkill: 0.4, hazardSkill: 0.6, boxSeek: 0.4, itemUse: 0.8, startBoostChance: 0.3, noise: 0.2, driftSkill: 0.5, trick: 0.5 },
+  bom: { steerGain: 3.6, reaction: 11, laneSpread: 0.2, lineSkill: 0.85, hazardSkill: 0.9, boxSeek: 0.8, itemUse: 1, startBoostChance: 0.9, noise: 0.06, driftSkill: 0.9, trick: 0.95 },
 };
 
 export function runPlayerSim(data, profileName, racesPerPhase = 100, seed = 7) {
@@ -46,7 +46,7 @@ export function runPlayerSim(data, profileName, racesPerPhase = 100, seed = 7) {
   const rng = createRng(seed), noiseRng = createRng(seed * 31 + 5);
   const enabled = data.characters.filter((c) => c.enabled !== false);
   const report = [];
-  const inp = { steer: 0, useItem: false };
+  const inp = { steer: 0, useItem: false, usePower: false, held: true, drift: 0 };
   for (const phase of data.phases.phases) {
     let wins = 0, podium = 0, posSum = 0, winTime = 0, playerTime = 0, hits = 0, offTrack = 0, steps = 0;
     for (let r = 0; r < racesPerPhase; r++) {
@@ -58,7 +58,7 @@ export function runPlayerSim(data, profileName, racesPerPhase = 100, seed = 7) {
       if (noiseRng.next() < prof.startBoostChance) race.countdown = Math.min(race.countdown, 3);
       let tapped = false, noise = 0;
       while (race.state !== DONE) {
-        inp.steer = 0; inp.useItem = false;
+        inp.steer = 0; inp.useItem = inp.usePower = false; inp.drift = 0;
         if (race.state !== RUNNING) {
           if (!tapped && race.countdown < 0.2 && noiseRng.next() < prof.startBoostChance) { race.karts[race.playerIndex].startTapped = false; tapStartSafe(race); tapped = true; }
           else if (!tapped && race.countdown < 0.2) tapped = true;
@@ -67,6 +67,9 @@ export function runPlayerSim(data, profileName, racesPerPhase = 100, seed = 7) {
           noise += (-noise * 1.5 + (noiseRng.next() - 0.5) * 6) / 60;   // Ornstein-Uhlenbeck wobble
           inp.steer = Math.max(-1, Math.min(1, k.steer + noise * prof.noise));
           if (k.item) { k.isPlayer = false; aiUseItem(race, k, 1 / 60, prof); k.isPlayer = true; }
+          inp.drift = k.ai.drift;
+          inp.usePower = k.light >= 1 && noiseRng.next() < 0.02;
+          if (k.air && !k.tricked && k.vz < 40 && k.vz > 34) inp.useItem = noiseRng.next() < prof.trick;
           steps++; if (k.offTrack) offTrack++;
         }
         stepRace(race, 1 / 60, inp);
