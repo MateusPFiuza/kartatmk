@@ -2,7 +2,10 @@
 import { loadData, loadAssets, paintFrame } from './assets.js';
 import { createInput } from './input.js';
 import { saveLocal, topLocal, remoteEnabled, saveRemote, topRemote } from './ranking.js';
-import { createRenderer, W, H } from '../render/renderer.js';
+import { createRenderer } from '../render/renderer.js';
+import { createHud } from '../render/hud.js';
+import { fitView, view } from '../render/view.js';
+import { createRaceFx } from './race-fx.js';
 import { createPodium } from '../render/podium.js';
 import { createAudio } from '../audio/audio.js';
 import { createRng } from '../engine/rng.js';
@@ -33,22 +36,25 @@ const stats = { fps: 0, frames: 0, slowFrames: 0, screen: 'loading', tip: '' };
 globalThis.__corrida = stats;   // read by the e2e and performance tests
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 
-let data, assets, renderer, podium, audio, input, rng;
+let data, assets, hud, fx, renderer, podium, audio, input, rng;
 let mode = 'menu';            // menu | intro | race | menu-race | podium
 let champ = null, race = null, demo = null, selected = null;
 let paused = false, acc = 0, last = 0, afterFinish = 0, lastItem = undefined, toastT = 0, padToastT = 0, posToastT = 0, prevPos = 99;
 let fpsT = 0, fpsN = 0;
-const inp = { steer: 0, useItem: false };
+const inp = { steer: 0, useItem: false, usePower: false, held: false };
 const lsGet = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
 const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch { /* private mode */ } };
 
-// ---------- layout: integer scale of the 180x320 canvas (device pixels), DPR capped at 2 ----------
+// ---------- layout: the canvas fills the phone screen with whole device pixels ----------
 function layout() {
   // the on-screen keyboard shrinks the viewport: keep the current scale while a field is being typed in
   if (document.body.classList.contains('typing')) return;
-  const dpr = Math.min(2, globalThis.devicePixelRatio || 1);
-  const dev = Math.max(1, Math.floor(Math.min(innerWidth * dpr / W, innerHeight * dpr / H)));
-  document.documentElement.style.setProperty('--px', `${dev / dpr}px`);
+  const gp = fitView(innerWidth, innerHeight, globalThis.devicePixelRatio || 1);
+  const st = document.documentElement.style;
+  st.setProperty('--gp', `${gp}px`);                       // 1 pixel do jogo
+  st.setProperty('--stage-w', `${view.W * gp}px`);
+  st.setProperty('--stage-h', `${view.H * gp}px`);
+  st.setProperty('--px', `${view.W * gp / 180}px`);
 }
 const unitPx = () => parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--px')) || 2;
 
@@ -121,7 +127,7 @@ const tipsDone = () => TIPS_PARAM === '0' || (TIPS_PARAM !== '1' && lsGet(K_TIPS
 function tutStart() {
   tut.on = tut.wantTips; tut.step = 'start'; tut.t = 0; tut.steerT = 0;
   $('#tut').hidden = !tut.on;
-  renderer.setMarker(null);
+  
   if (!tut.on) return;
   setTip('');
 }
@@ -129,7 +135,7 @@ function tutEnd(saved = true) {
   if (tut.on && saved) lsSet(K_TIPS, 'done');
   tut.on = false; tut.wantTips = false; tut.step = '';
   $('#tut').hidden = true;
-  renderer.setMarker(null);
+  
   stats.tip = '';
 }
 function setTip(html, opts = {}) {
@@ -171,13 +177,13 @@ function tutUpdate(dt) {
         if (b.respawn > 0 || b.d < me.d + 12 || b.d > me.d + 300) continue;
         if (!best || b.d < best.d - 1 || (Math.abs(b.d - best.d) <= 1 && Math.abs(b.x - me.x) < Math.abs(best.x - me.x))) best = b;
       }
-      renderer.setMarker(best);
+      
       setTip(best ? 'Passe por cima de uma <b>caixa</b> para ganhar um item.' : 'Logo vêm as <b>caixas</b>: passe por cima delas.');
       if (tut.t > 30) tutEnd();
       break;
     }
     case 'item':
-      renderer.setMarker(null);
+      
       if (!me.item) { toast('Muito bem! Agora é com você.', 'good', 2); tutEnd(); break; }
       setTip('Toque no <b>botão amarelo</b> ou dê um toque rápido na tela para usar o item.', { arrow: true });
       if (tut.t > 10) tutEnd();
@@ -190,6 +196,7 @@ function tutUpdate(dt) {
 function newChampionship() {
   rng = createRng(SEED + Math.floor(Math.random() * 1e6));
   champ = createChampionship({ data, playerId: selected.id, rng });
+  champ.phaseIndex = Math.max(0, Math.min(data.phases.phases.length - 1, Number(params.get('phase')) || 0));   // test hook
   lsSet(K_CHAR, selected.id);
   showIntro();
 }
@@ -225,7 +232,7 @@ function beginRace() {
   race = startPhase(champ);
   race.playerAutoItem = params.get('autoitem') === '1' || lsGet('corrida-atomika:auto-item') === '1';   // optional aid
   renderer.setPhase(race.phase, race.track);
-  renderer.resetHud();
+  hud.reset();
   acc = 0; afterFinish = 0; lastItem = undefined; paused = false; prevPos = 99; posToastT = 0;
   setItemButton(null);
   toast('');
@@ -354,45 +361,8 @@ function toast(msg, kind = 'info', seconds = 1.3, small = '') {
 }
 
 function handleEvents(r) {
-  const me = r.playerIndex;
-  for (let i = 0; i < r.eventCount; i++) {
-    const e = r.events[i];
-    const mine = e.k === me && me >= 0;
-    switch (e.type) {
-      case 'count': audio.sfx('count'); break;
-      case 'go': audio.sfx('go'); break;
-      case 'startboost': if (mine) { audio.sfx('startboost'); toast('Largada turbo!', 'good'); } break;
-      case 'pickup': {
-        if (mine) { const id = r.karts[me].item; audio.sfx('pickup'); toast(ITEM_NAMES[id] || 'Item!', 'info', 2, ITEM_HELP[id] || ''); }
-        renderer.burst(e.d, e.x, '#ffe28a', 8);
-        break;
-      }
-      case 'boxbreak': if (mine) audio.sfx('boxbreak'); renderer.burst(e.d, e.x, '#ffe28a', 5); break;
-      case 'use': {
-        const name = ITEM_IDS[e.x];
-        if (mine || name === 'pulse') audio.sfx(name);
-        if (mine && name === 'turbo') toast('Turbo!', 'good', 1);
-        else if (mine && name === 'shield') toast('Escudo ligado!', 'good', 1);
-        if (name === 'pulse' && !mine) toast('Pulso Solar!', 'bad');
-        break;
-      }
-      case 'pad': if (mine) { audio.sfx('pad'); if (padToastT <= 0 && toastT <= 0) { toast('Turbo!', 'good', 0.8); padToastT = 4; } } break;
-      case 'hit': {
-        const k = r.karts[e.k];
-        renderer.burst(k.d, k.x, '#ffffff', 10, 80);
-        if (mine) {
-          audio.sfx('hit'); renderer.shake(0.3); renderer.flash('#ff4040');
-          toast(['Batida!', 'Um cometa te acertou!', 'Caiu no buraco negro!', 'Bateu no asteroide!'][e.x], 'bad');
-        }
-        break;
-      }
-      case 'shieldblock': if (mine) { audio.sfx('shieldblock'); renderer.flash('#7fe8ff', 0.25); toast('O escudo te protegeu!', 'good'); } break;
-      case 'pulsed': if (mine) { audio.sfx('pulsed'); renderer.flash('#ffd23f', 0.3); toast('Pulso Solar: mais devagar!', 'bad'); } break;
-      case 'bump': if (mine) audio.sfx('bump'); break;
-      case 'finish': if (mine) audio.sfx('finish'); break;
-      default: break;
-    }
-  }
+  fx.handle(r);                                                                  // sound, particles, camera (race-fx.js)
+  for (let i = 0; i < r.eventCount; i++) hud.event(r.events[i], r);              // messages and HUD reactions
   r.eventCount = 0;
 }
 
@@ -510,8 +480,11 @@ async function boot() {
   assets = await loadAssets(data.phases.phases.map((p) => p.id));
   renderer = createRenderer(canvas, assets);
   renderer.setReducedMotion(reducedMotion.matches);
+  hud = createHud(renderer.ctx, assets.atlas);
+  renderer.setHud(hud);
+  fx = createRaceFx({ audio, renderer });
   podium = createPodium(canvas, assets.atlas);
-  input = createInput({ surface: stage, itemButton: $('#btn-item'), unitPx,
+  input = createInput({ surface: stage, itemButton: $('#btn-item'), powerButton: $('#btn-power'), unitPx,
     onTap: () => { if (mode === 'race' && race && race.state !== DONE) tapStart(race, race.playerIndex); } });
 
   on('play', () => { buildSelect(); show('select'); });

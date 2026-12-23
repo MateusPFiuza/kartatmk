@@ -22,6 +22,9 @@ export function createRace({ phase, track, roster, playerIndex = -1, physics, cp
       d: -18 - row * 24, x: (i % 2 ? 0.32 : -0.32) * phase.width / 2,
       v: 0, steer: 0, latV: 0, bumpV: 0,
       item: null, boostT: 0, shieldT: 0, stunT: 0, pulseT: 0, invulnT: 0, spin: 0,
+      z: 0, vz: 0, landT: 0, trickT: 0, trickMax: 0.5, tricked: false,          // salto e manobra
+      driftDir: 0, driftT: 0, driftLevel: 0, lockT: 0,                          // derrapagem
+      slipT: 0, light: 0, powerT: 0, emote: '', emoteT: 0,                      // vácuo, medidor de luz (0..1), poder, reação
       offTrack: false, inDust: false, finished: false, finishTime: 0, pos: i + 1,
       startTapped: false, startTries: 0,
       ai: { lane: 0, laneT: 0, steer: 0, itemT: 0, rubber: 1 },

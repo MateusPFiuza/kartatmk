@@ -2,6 +2,7 @@
 // - steering: drag sideways, relative to where the thumb landed (the thumb never has to reach a fixed spot);
 //   small dead zone against shaky thumbs, soft response curve (fine near the center, full lock at the end);
 //   lifting the thumb straightens the kart right away; the origin slides at full lock so reversing is instant.
+// - power: a quick flick upward, or the power button. In the air, a tap is a trick (the engine decides).
 // - item: a quick tap with the same thumb (touch and release without dragging), or a second finger anywhere,
 //   or the "Item" button. Keyboard: arrows / A D to steer (with a short ramp), space or up arrow for the item.
 // The pure helpers (steerCurve, isQuickTap, rampToward) are exported for unit tests.
@@ -11,6 +12,8 @@ export const TOUCH = Object.freeze({
   EXPO: 0.45,      // 0 = linear, 1 = quadratic: softer near the center, still reaches full lock
   TAP_MS: 220,     // a touch shorter than this...
   TAP_PX: 4,       // ...that moved less than this (game px) is a tap: use the item
+  FLICK_PX: 16,    // an upward move this long (game px), mostly vertical and fast, uses the power
+  FLICK_MS: 260,
   KEY_RAMP: 6,     // keyboard steering: units per second toward full lock (0 -> 1 in about 0.17 s)
   KEY_RETURN: 12,  // keyboard steering: units per second back to center
 });
@@ -36,8 +39,9 @@ export function rampToward(v, target, rate, dt) {
   return v;
 }
 
-export function createInput({ surface, itemButton, unitPx, onTap, tapToUseItem = true, now = () => performance.now() }) {
-  const state = { steer: 0, useItem: false };
+export function createInput({ surface, itemButton, powerButton = null, unitPx, onTap, tapToUseItem = true, now = () => performance.now() }) {
+  const state = { steer: 0, useItem: false, usePower: false };
+  let flicked = false, refY = 0, refT = 0;
   let steerId = null, originX = 0, downX = 0, downT = 0, maxMove = 0, keyL = false, keyR = false, keySteer = 0;
   const STEP = 1 / 60;   // read() is called once per fixed simulation step
 
@@ -46,13 +50,17 @@ export function createInput({ surface, itemButton, unitPx, onTap, tapToUseItem =
     onTap && onTap();
     if (steerId !== null) { state.useItem = true; return; }   // second finger anywhere: use the item
     steerId = e.pointerId; originX = downX = e.clientX; downT = now(); maxMove = 0;
+    flicked = false; refY = e.clientY || 0; refT = downT;
     try { surface.setPointerCapture(e.pointerId); } catch { /* old browsers */ }
   }
   function move(e) {
     if (e.pointerId !== steerId) return;
     const u = unitPx();
     const r = TOUCH.RANGE * u;
-    const moved = Math.abs(e.clientX - downX) / u;
+    const moved = Math.abs(e.clientX - downX) / u, y = e.clientY || 0;
+    // upward flick, also in the middle of a drag: measured from the lowest recent point
+    if (y > refY || now() - refT > TOUCH.FLICK_MS) { refY = y; refT = now(); }
+    else if (!flicked && (refY - y) / u > TOUCH.FLICK_PX) { flicked = true; state.usePower = true; maxMove = 99; }
     if (moved > maxMove) maxMove = moved;
     // slide the origin so reversing direction responds right away after full lock
     if (e.clientX - originX > r) originX = e.clientX - r; else if (e.clientX - originX < -r) originX = e.clientX + r;
@@ -64,10 +72,12 @@ export function createInput({ surface, itemButton, unitPx, onTap, tapToUseItem =
     if (tapToUseItem && e.type === 'pointerup' && isQuickTap(now() - downT, maxMove)) state.useItem = true;
   }
   function item(e) { e.preventDefault(); e.stopPropagation(); state.useItem = true; onTap && onTap(); }
+  function power(e) { e.preventDefault(); e.stopPropagation(); state.usePower = true; }
   function key(e, isDown) {
     if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') keyL = isDown;
     else if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') keyR = isDown;
-    else if (e.key === ' ' || e.key === 'ArrowUp') { if (isDown && !e.repeat) { state.useItem = true; onTap && onTap(); } }
+    else if (e.key === ' ') { if (isDown && !e.repeat) { state.useItem = true; onTap && onTap(); } }
+    else if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W') { if (isDown && !e.repeat) state.usePower = true; }
     else return;
     if (isDown && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) onTap && onTap();
     e.preventDefault();
@@ -79,6 +89,7 @@ export function createInput({ surface, itemButton, unitPx, onTap, tapToUseItem =
   surface.addEventListener('pointerup', up);
   surface.addEventListener('pointercancel', up);
   itemButton.addEventListener('pointerdown', item);
+  if (powerButton) powerButton.addEventListener('pointerdown', power);
   addEventListener('keydown', kd);
   addEventListener('keyup', ku);
 
@@ -90,8 +101,10 @@ export function createInput({ surface, itemButton, unitPx, onTap, tapToUseItem =
       keySteer = rampToward(keySteer, target, rate, STEP);
       out.steer = target !== 0 || keySteer !== 0 ? keySteer : state.steer;
       out.useItem = state.useItem; state.useItem = false;
+      out.usePower = state.usePower; state.usePower = false;
+      out.held = target !== 0 || steerId !== null;   // the finger (or key) is still down: keeps a drift alive
       return out;
     },
-    reset() { state.steer = 0; state.useItem = false; steerId = null; keyL = keyR = false; keySteer = 0; },
+    reset() { state.steer = 0; state.useItem = state.usePower = false; steerId = null; keyL = keyR = false; keySteer = 0; },
   };
 }

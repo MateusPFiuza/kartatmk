@@ -1,7 +1,9 @@
 // Final podium scene (canvas): steps in order 2nd, 1st, 3rd; sprites rise one after another (3rd, 2nd, 1st), then celebrate
 // in a loop. Pixel confetti, a spotlight, twinkling stars and a crown for the champion. Allocation-free per frame.
 // Fundo: assets/bg-podio.png (pintado, gerado pelo tools/generate_assets.py); sem ele, céu procedural.
-import { W, H, proceduralBackground } from './renderer.js';
+import { proceduralBackground } from './renderer.js';
+import { view } from './view.js';
+const W = 180, H = 320;   // desenhado nesta grade e ampliado para a tela
 import { drawText, textWidth } from './font.js';
 
 const STEPS = [
@@ -23,8 +25,8 @@ export function createPodium(canvas, atlas, bgPhase, opts = {}) {
   const ctx = canvas.getContext('2d', { alpha: false });
   const img = ctx.createImageData(W, H);
   const buf = new Uint32Array(img.data.buffer);
-  const P = { space: 0xff331006, space2: 0xff6b2a1b };
-  const bg = proceduralBackground(P, 'podium' + (bgPhase || ''));
+  const P = { space: '#061033', space2: '#1b2a6b' };
+  const bg = proceduralBackground(P, 'podium' + (bgPhase || ''), W, H);
   buf.set(bg.pixels);
   let bgImg = null;
   if (typeof Image !== 'undefined') {
@@ -42,7 +44,7 @@ export function createPodium(canvas, atlas, bgPhase, opts = {}) {
 
   function sprite(entry, cx, by, frame) {
     const f = atlas && atlas.frames[`podium_${entry.char.id}_${frame}`];
-    if (f) { ctx.drawImage(atlas.image, f.x, f.y, f.w, f.h, Math.round(cx - f.w / 2), Math.round(by - f.h), f.w, f.h); return; }
+    if (f) { ctx.drawImage(f.img, f.x, f.y, f.w, f.h, Math.round(cx - f.w / 2), Math.round(by - f.h), f.w, f.h); return; }
     ctx.fillStyle = entry.char.kartColor || '#888';
     ctx.fillRect(cx - 14, by - 40, 28, 40);
     drawText(ctx, entry.char.initials || '?', cx - 7, by - 28, 2, '#fff');
@@ -71,7 +73,9 @@ export function createPodium(canvas, atlas, bgPhase, opts = {}) {
 
   function draw(dt) {
     t += dt;
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    if (canvas.width !== view.W || canvas.height !== view.H) { canvas.width = view.W; canvas.height = view.H; }
+    ctx.imageSmoothingEnabled = false;
+    ctx.setTransform(view.W / W, 0, 0, view.H / H, 0, 0);
     if (bgImg) ctx.drawImage(bgImg, 0, 0, W, H); else ctx.putImageData(img, 0, 0);
     spotlight(STEPS[1].cx, STEPS[1].top);
     if (title) drawText(ctx, 'PÓDIO FINAL', (W - textWidth('PÓDIO FINAL', 2)) / 2, 18, 2, '#ffd23f', '#3a1400');
@@ -97,7 +101,7 @@ export function createPodium(canvas, atlas, bgPhase, opts = {}) {
         if (s.place === 1) {
           const cy = s.top - 76 + Math.round(Math.sin(t * 3) * 2);
           const f = atlas && atlas.frames.crown;
-          if (f) ctx.drawImage(atlas.image, f.x, f.y, f.w, f.h, s.cx - (f.w >> 1), cy, f.w, f.h);
+          if (f) ctx.drawImage(f.img, f.x, f.y, f.w, f.h, s.cx - (f.w >> 1), cy, f.w, f.h);
           else { ctx.fillStyle = '#ffd23f'; ctx.fillRect(s.cx - 7, cy + 4, 14, 6); ctx.fillRect(s.cx - 7, cy, 2, 4); ctx.fillRect(s.cx - 1, cy, 2, 4); ctx.fillRect(s.cx + 5, cy, 2, 4); }
         }
       }
