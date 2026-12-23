@@ -33,8 +33,8 @@
  },
  "cpuSkills": {
   "easy": { "speedFactor": 0.88, "steerGain": 2.2, "reaction": 5, "laneSpread": 0.6, "lineSkill": 0.2, "hazardSkill": 0.35, "boxSeek": 0.25, "itemUse": 0.5, "startBoostChance": 0.1, "driftSkill": 0.15, "trickSkill": 0.3, "lightRate": 0.018 },
-  "medium": { "speedFactor": 0.95, "steerGain": 3, "reaction": 8, "laneSpread": 0.45, "lineSkill": 0.5, "hazardSkill": 0.6, "boxSeek": 0.5, "itemUse": 0.75, "startBoostChance": 0.3, "driftSkill": 0.45, "trickSkill": 0.55, "lightRate": 0.026 },
-  "hard": { "speedFactor": 0.935, "steerGain": 3.8, "reaction": 12, "laneSpread": 0.35, "lineSkill": 0.8, "hazardSkill": 0.85, "boxSeek": 0.75, "itemUse": 1, "startBoostChance": 0.55, "driftSkill": 0.75, "trickSkill": 0.8, "lightRate": 0.032 }
+  "medium": { "speedFactor": 0.925, "steerGain": 3, "reaction": 8, "laneSpread": 0.45, "lineSkill": 0.5, "hazardSkill": 0.6, "boxSeek": 0.5, "itemUse": 0.75, "startBoostChance": 0.3, "driftSkill": 0.45, "trickSkill": 0.55, "lightRate": 0.026 },
+  "hard": { "speedFactor": 0.915, "steerGain": 3.8, "reaction": 12, "laneSpread": 0.35, "lineSkill": 0.8, "hazardSkill": 0.85, "boxSeek": 0.75, "itemUse": 1, "startBoostChance": 0.55, "driftSkill": 0.75, "trickSkill": 0.8, "lightRate": 0.032 }
  },
  "phases": [
   {
@@ -277,7 +277,7 @@
    "palette": { "space": "#2A0B06", "space2": "#ff8a3a", "road": "#8a6450", "roadAlt": "#7f5a48", "line": "#ffe0a0", "shoulder": "#c8743c", "curbA": "#ff7a1a", "curbB": "#fff0d0", "boost": "#FFD23F", "dust": "#A855F7", "accent": "#FF8A3D", "fog": "#b8481c", "groundA": "#7a3218", "groundB": "#652612" },
    "physics": {
     "gripFactor": 0.25,
-    "rubberAheadMax": 0.14,
+    "rubberAheadMax": 0.15,
     "formulas": {
      "retain": [ 0.6, 0.025 ],
      "stun": [ 0.95, -0.045 ],

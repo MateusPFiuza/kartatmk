@@ -281,9 +281,12 @@ export function createRenderer(canvas, assets) {
     if (k.boostT > 0 && !(k.stunT > 0)) {
       const fw = WORLD_W.flame * s * (0.9 + (((t * 24) | 0) & 1) * 0.35);
       const off = k.driftT > 0 ? -k.driftDir * w * 0.1 : 0;
-      blit(`flame_${(t * 20 | 0) & 1}`, x - w * 0.17 + off, y + w * 0.1, fw, cl); blit(`flame_${(t * 20 + 1 | 0) & 1}`, x + w * 0.17 + off, y + w * 0.1, fw, cl);
+      if (k.char.exhaust === 1) blit(`flame_${(t * 20 | 0) & 1}`, x + off, y + w * 0.12, fw * 1.4, cl);
+      else { blit(`flame_${(t * 20 | 0) & 1}`, x - w * 0.17 + off, y + w * 0.1, fw, cl); blit(`flame_${(t * 20 + 1 | 0) & 1}`, x + w * 0.17 + off, y + w * 0.1, fw, cl); }
     }
-    const fr = kartFrame(k), fw = w * (atlas.frames[fr]?.w || 28) / atlas.kartPx;
+    const fr = kartFrame(k), f = atlas.frames[fr], nat = f?.w || 28;
+    let fw = w * nat / (f?.kartPx || atlas.kartPx);
+    if (Math.abs(fw / nat - 1) < 0.07) fw = nat;   // perto do tamanho original: pixels 1 para 1, sem falhas
     blit(fr, x, y, fw, cl, false, 1 + q, 1 - q);
     if (k.shieldT > 0) {
       ctx.globalAlpha = k.shieldT < 1.2 && ((t * 10) | 0) & 1 ? 0.35 : 0.85;
@@ -325,9 +328,9 @@ export function createRenderer(canvas, assets) {
     ctx.globalAlpha = 1;
   }
 
-  function drawSprites(race, t, dt) {
+  function drawSprites(race, focus, t, dt) {
     let n = 0;
-    const near = cam.camD + Z_NEAR + 2, me = race.playerIndex >= 0 ? race.karts[race.playerIndex] : null, far = cam.camD + Z_FAR - 10;
+    const near = cam.camD + Z_NEAR + 2, me = focus, far = cam.camD + Z_FAR - 10;
     const add = (d, kind, ref) => { if (n < MAX_SPRITES && d > near && d < far) { const q = sprites[n++]; q.d = d; q.kind = kind; q.ref = ref; } };
     // quem vem colado atrás do jogador some aos poucos, para não tampar a tela
     for (const k of race.karts) if (!me || k === me || k.d > me.d - 34) add(k.d - (k.isPlayer ? 0.05 : 0), 5, k);
@@ -430,7 +433,7 @@ export function createRenderer(canvas, assets) {
     ctx.putImageData(img, ox, oy);
     if (ox || oy) ctx.translate(ox, oy);
     if (dt > 0) kartTrails(race, dt);
-    drawSprites(race, t, dt);
+    drawSprites(race, focus, t, dt);
     drawParticles(dt);
     speedLines(t);
     ctx.setTransform(1, 0, 0, 1, 0, 0);

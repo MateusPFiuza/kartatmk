@@ -30,9 +30,9 @@ GAME = ROOT / 'src' / 'games' / 'corrida-atomika'
 OUT = GAME / 'assets'
 SRC = ROOT / 'assets' / 'source' / 'portraits-v2'
 CACHE = ROOT / 'tools' / '.cache-chars'
-# Para sprites maiores aumente RACE e SCALE na mesma proporção (ex.: 96 e 1.113 dão kart de 80 px); o kartPx se ajusta.
-RACE, POD, FACE = 72, (72, 96), 96
-SCALE, POD_SCALE = 0.835, 1.13
+# O kart tem 80 px, o tamanho dele na tela perto da câmera (pixels 1:1); a sobra do quadro evita cortar véu, bandeira e asas.
+RACE, POD, FACE = 104, (72, 96), 96
+SCALE, POD_SCALE = 1.113, 1.13
 CENTER = (0, 0, -2)
 
 # quadro: (guinada, rolagem, pose). Esquerda = -x; o piloto se inclina para dentro da curva.

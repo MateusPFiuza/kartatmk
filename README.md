@@ -92,7 +92,7 @@ nenhum personagem, kart, item, pista ou HUD de jogo existente.
 - **Personagens grandes** (`python3 tools/generate_chars.py`, uns 3 minutos): gera `assets/chars.png`, que substitui no jogo
   os karts, o pódio e os retratos do atlas antigo. Cada piloto tem carroceria e acessórios próprios em `tools/chars3d.py`
   (`kart_*` e `head_*`/`helmet_*`), desenhados por `tools/splat3d.py` (sombra, oclusão, brilho e 6 tons por material).
-  Quadros: corrida 72x72 (`c`, `l1`, `l2`, `r1`, `r2`, `air`, `spin0` a `spin7`), pódio 72x96, retrato 96x96 (de
+  Quadros: corrida 104x104 com o kart de 80 px, o tamanho dele na tela (`c`, `l1`, `l2`, `r1`, `r2`, `air`, `spin0` a `spin7`), pódio 72x96, retrato 96x96 (de
   `assets/source/portraits-v2/`) e balões `emote_*` 20x20.
 - **Fontes pintadas** em `assets/source/` (geradas com o Codex a partir de descrições originais, uma imagem por pedido):
   `portraits/<id>.png` (retratos dos santos, fundo magenta), `backgrounds/bg-podio.png` e `world/` (panorama e objetos de

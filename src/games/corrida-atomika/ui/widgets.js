@@ -106,8 +106,8 @@ export function createHero(canvas, atlas) {
       }
       const n = F[`kart_${ch.id}_spin7`] ? 8 : 4, a = Math.floor(t * (n === 8 ? 7 : 4)) % n, kf = F[`kart_${ch.id}_spin${reduced ? 0 : a}`] || F[`kart_${ch.id}_c`];
       if (kf) {
-        const k = Math.max(2, Math.round(Math.min(W * 0.36, H * 0.55) / (atlas.kartPx || 28) )), s = kf.w * k, x = Math.round(W * 0.80 - s / 2), y = Math.round(H - 12 - kf.h * k + jump * 0.6);
-        g.fillStyle = 'rgba(28,11,51,0.4)'; const sw = (atlas.kartPx || 28) * k; g.fillRect(Math.round(W * 0.80 - sw / 2), H - 18, sw, 8); g.fillRect(Math.round(W * 0.80 - sw / 2 + 8), H - 22, sw - 16, 16);
+        const kp = kf.kartPx || 28, k = Math.max(1, Math.round(Math.min(W * 0.36, H * 0.55) / kp)), s = kf.w * k, x = Math.round(W * 0.80 - s / 2), y = Math.round(H - 12 - kf.h * k + jump * 0.6);
+        g.fillStyle = 'rgba(28,11,51,0.4)'; const sw = kp * k; g.fillRect(Math.round(W * 0.80 - sw / 2), H - 18, sw, 8); g.fillRect(Math.round(W * 0.80 - sw / 2 + 8), H - 22, sw - 16, 16);
         g.drawImage(kf.img, kf.x, kf.y, kf.w, kf.h, x, y, s, kf.h * k);
       }
     },

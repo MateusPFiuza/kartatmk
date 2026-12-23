@@ -32,7 +32,7 @@ export async function loadData() {
 const ATLASES = ['atlas', 'world', 'chars', 'ui'];
 
 export async function loadAssets(phaseIds) {
-  const out = { atlas: { frames: {}, kartPx: 28 }, backgrounds: {}, tiles: {} };
+  const out = { atlas: { frames: {}, kartPx: 28 }, backgrounds: {} };
   const list = await json('assets/manifest.json').then((m) => m.atlases).catch(() => ATLASES.slice(0, 1));
   const loaded = await Promise.all(list.map(async (n) => {
     try { const [meta, img] = await Promise.all([json(`assets/${n}.json`), image(`assets/${n}.png`)]); return img && meta.frames ? { meta, img } : null; }
@@ -40,10 +40,9 @@ export async function loadAssets(phaseIds) {
   }));
   for (const a of loaded) {
     if (!a) continue;
-    if (a.meta.kartPx) out.atlas.kartPx = a.meta.kartPx;   // largura do kart (sem margem) dentro do quadro, em px
+    const kartPx = a.meta.kartPx || 28;   // largura do kart (sem margem) dentro do quadro, em px
     for (const [name, f] of Object.entries(a.meta.frames)) {
-      out.atlas.frames[name] = { img: a.img, x: f.x, y: f.y, w: f.w, h: f.h };
-      if (name.startsWith('tile_')) out.tiles[name.slice(5)] = pixelsOf(a.img, f.x, f.y, f.w, f.h);
+      out.atlas.frames[name] = { img: a.img, x: f.x, y: f.y, w: f.w, h: f.h, kartPx };
     }
   }
   await Promise.all(phaseIds.map(async (id) => {
