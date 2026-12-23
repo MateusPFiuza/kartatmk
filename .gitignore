@@ -6,3 +6,4 @@ tests/e2e/output/
 config.local.js
 .claude/worktrees/
 __pycache__/
+tools/.cache-chars/
