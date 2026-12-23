@@ -639,8 +639,7 @@ def main():
     (OUT / 'atlas.json').write_text(json.dumps({'meta': {'image': 'atlas.png', 'size': list(atlas.size),
                                                          'generator': 'tools/generate_assets.py'},
                                                 'frames': meta}, indent=0, sort_keys=True))
-    for ph in phases:
-        background(ph).save(OUT / f"bg-{ph['id']}.png", optimize=True)
+    # os fundos das fases (panoramas) saem de tools/generate_world.py
     podio = {'id': 'podio', 'palette': {'space': '#0B1033', 'space2': '#3a2a7a', 'accent': '#ffd23f'}}
     background(podio).save(OUT / 'bg-podio.png', optimize=True)
     jp = next((c for c in chars if c['id'] == 'sao-joao-paulo-ii'), chars[0])

@@ -4,6 +4,8 @@ import { createInput } from './input.js';
 import { saveLocal, topLocal, remoteEnabled, saveRemote, topRemote } from './ranking.js';
 import { createRenderer } from '../render/renderer.js';
 import { createHud } from '../render/hud.js';
+import { fitText, label, loadFont } from '../render/font.js';
+import { paintSkins, paintIcon, paintStatic, createLogo, createHero, createPowerFace, paintItemFace, createHelp } from './widgets.js';
 import { fitView, view } from '../render/view.js';
 import { createRaceFx } from './race-fx.js';
 import { createPodium } from '../render/podium.js';
@@ -11,7 +13,7 @@ import { createAudio } from '../audio/audio.js';
 import { createRng } from '../engine/rng.js';
 import { enabledCharacters, STAT_KEYS } from '../engine/stats.js';
 import { createChampionship, startPhase, finishPhase, championshipOver, standingsList, pickRoster, phasePhysics } from '../engine/championship.js';
-import { buildTrack } from '../engine/track.js';
+import { buildTrack, curvAt } from '../engine/track.js';
 import { createRace, stepRace, tapStart, forceFinish, COUNTDOWN, RUNNING, DONE } from '../engine/race.js';
 import { aiControl, aiUseItem } from '../engine/ai.js';
 import { pointsFor } from '../engine/scoring.js';
@@ -22,29 +24,32 @@ const TIME_SCALE = Math.max(1, Math.min(10, Number(params.get('speed')) || 1)); 
 const SEED = Number(params.get('seed')) || (Date.now() & 0xffffff);
 const TIPS_PARAM = params.get('tutorial');                                // '0' never shows the track tips, '1' always shows them
 const DT = 1 / 60;
-const STAT_LABELS = { speed: 'Velocidade', accel: 'Aceleração', control: 'Controle', resist: 'Resistência' };
+const STAT_LABELS = { speed: 'Velocidade', accel: 'Arrancada', control: 'Controle', resist: 'Resistência' };
+const POS_STYLE = ['sun', 'sky', 'bronze', 'white'];
+const posStyle = (p) => POS_STYLE[Math.min(p, 4) - 1];
 const ITEM_NAMES = { turbo: 'Turbo Foguete', shield: 'Escudo de Luz', comet: 'Cometa', blackhole: 'Mini Buraco Negro', pulse: 'Pulso Solar' };
-const ITEM_SHORT = { turbo: 'Turbo', shield: 'Escudo', comet: 'Cometa', blackhole: 'Buraco', pulse: 'Pulso' };
-const ITEM_HELP = { turbo: 'Acelera muito', shield: 'Protege de um ataque', comet: 'Acerta quem está na frente',
-  blackhole: 'Armadilha para quem vem atrás', pulse: 'Freia quem está na frente' };
-const ITEM_IDS = ['turbo', 'shield', 'comet', 'blackhole', 'pulse'];
 const K_TIPS = 'corrida-atomika:tutorial', K_NAME = 'corrida-atomika:name', K_CHAR = 'corrida-atomika:last-char', K_MUTED = 'corrida-atomika:muted';
 
 const $ = (s) => document.querySelector(s);
 const stage = $('#stage'), canvas = $('#game');
 const stats = { fps: 0, frames: 0, slowFrames: 0, screen: 'loading', tip: '' };
+stats.peek = () => ({ race, champ, hud, tut });
 globalThis.__corrida = stats;   // read by the e2e and performance tests
+const probe = document.createElement('div');   // lê a área segura do aparelho para o HUD do canvas
+probe.style.cssText = 'position:fixed;visibility:hidden;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)';
+document.body.append(probe);
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 
-let data, assets, hud, fx, renderer, podium, audio, input, rng;
+let data, assets, hud, fx, renderer, podium, audio, input, rng, logo, hero, power, help;
 let mode = 'menu';            // menu | intro | race | menu-race | podium
 let champ = null, race = null, demo = null, selected = null;
-let paused = false, acc = 0, last = 0, afterFinish = 0, lastItem = undefined, toastT = 0, padToastT = 0, posToastT = 0, prevPos = 99;
+let paused = false, acc = 0, last = 0, afterFinish = 0, lastItem = undefined, powerMax = 1, tableT = 0;
 let fpsT = 0, fpsN = 0;
 const inp = { steer: 0, useItem: false, usePower: false, held: false };
 const lsGet = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
 const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch { /* private mode */ } };
 
+let corner = 43;   // largura dos botões redondos dos cantos, em px do jogo: os títulos não passam por baixo deles
 // ---------- layout: the canvas fills the phone screen with whole device pixels ----------
 function layout() {
   // the on-screen keyboard shrinks the viewport: keep the current scale while a field is being typed in
@@ -55,142 +60,169 @@ function layout() {
   st.setProperty('--stage-w', `${view.W * gp}px`);
   st.setProperty('--stage-h', `${view.H * gp}px`);
   st.setProperty('--px', `${view.W * gp / 180}px`);
+  if (!assets) return;
+  const cs = getComputedStyle(probe);
+  corner = Math.ceil(Math.max(56 / gp, 38)) + 5;
+  hud.setInsets(Math.round(parseFloat(cs.paddingTop) / gp) || 0, Math.round(parseFloat(cs.paddingBottom) / gp) || 0, corner);
+  paintSkins(assets.atlas);
+  hero.fit();
 }
 const unitPx = () => parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--px')) || 2;
 
 // ---------- screens ----------
-const SCREENS = ['loading', 'title', 'howto', 'select', 'intro', 'pause', 'results', 'standings', 'podium', 'ranking'];
+const SCREENS = ['loading', 'title', 'howto', 'select', 'intro', 'pause', 'results', 'podium', 'ranking'];
+const SOLID = { select: 1, howto: 1, results: 1, ranking: 1 };   // telas opacas: nada é desenhado atrás delas
 let rankingReturn = 'title';
 function show(name) {
   for (const s of SCREENS) $(`#scr-${s}`).hidden = s !== name;
-  $('#hud').hidden = !(name === 'race' || name === 'pause');
+  $('#hud').hidden = name !== 'race';
   $('#btn-mute').hidden = name === 'race' || name === 'pause' || name === 'loading';   // in the race, sound lives in the pause menu
   stats.screen = name;
-  const focusable = name !== 'race' && $(`#scr-${name} .btn.primary`);
+  if (name === 'title' && logo) logo.restart();
+  if (name === 'select') hero.fit();
+  const focusable = name !== 'race' && $(`#scr-${name} .btn.sun`);
   if (focusable && document.activeElement !== focusable && matchMedia('(hover: hover)').matches) focusable.focus({ preventScroll: true });
 }
 
-function portrait(char, size = 'small') {
-  const div = document.createElement('div');
-  div.className = 'portrait' + (size === 'big' ? ' big' : '');
-  const c = document.createElement('canvas');
+function face(char) {
+  const div = document.createElement('div'), c = document.createElement('canvas');
+  div.className = 'face'; div.style.background = char.kartColor;
+  c.setAttribute('aria-hidden', 'true');
   if (paintFrame(c, assets.atlas, `portrait_${char.id}`)) div.append(c);
-  else { div.textContent = char.initials || char.name.slice(0, 2).toUpperCase(); div.style.background = char.kartColor; }
   return div;
 }
+const make = (tag, cls = '', str = null, opts) => { const el = document.createElement(tag); if (cls) el.className = cls; if (str !== null) label(el, str, opts); return el; };
 
 function fmtTime(t) {
   const m = Math.floor(t / 60), s = t - m * 60;
   return `${m}:${s < 10 ? '0' : ''}${s.toFixed(1)}`;
 }
 
-// ---------- character select ----------
+// ---------- escolha do piloto ----------
 function buildSelect() {
   const grid = $('#sel-grid');
   grid.replaceChildren();
   const list = enabledCharacters(data.characters);
+  const slot = (name) => { const b = document.createElement('button'); b.className = 'slot'; b.type = 'button'; b.setAttribute('aria-label', name); grid.append(b); return b; };
   for (const ch of list) {
-    const b = document.createElement('button');
-    b.className = 'slot'; b.type = 'button';
-    b.setAttribute('role', 'radio'); b.setAttribute('aria-label', ch.name);
-    b.dataset.id = ch.id;
-    const c = document.createElement('canvas');
-    if (paintFrame(c, assets.atlas, `portrait_${ch.id}`)) b.append(c);
-    else { b.textContent = ch.initials; b.style.background = ch.kartColor; }
-    const nm = document.createElement('span'); nm.className = 'nm'; nm.textContent = ch.shortName || ch.name;
-    b.append(nm);
+    const b = slot(ch.name), c = document.createElement('canvas');
+    b.setAttribute('role', 'radio'); b.dataset.id = ch.id;
+    c.setAttribute('aria-hidden', 'true');
+    if (paintFrame(c, assets.atlas, `portrait_${ch.id}`)) b.append(c); else b.append(make('span', 'lb', ch.initials, { size: 'M' }));
     b.addEventListener('click', () => { audio.sfx('click'); selectChar(ch); });
-    grid.append(b);
   }
+  // piloto surpresa
+  const dice = slot('Piloto surpresa');
+  dice.id = 'sel-random';
+  dice.append(make('span', 'lb', '?', { size: 'L', style: 'sun' }));
+  dice.addEventListener('click', () => { audio.sfx('pickup'); const o = list.filter((c) => c !== selected); selectChar(o[Math.floor(Math.random() * o.length)]); });
   selectChar(list.find((c) => c.id === lsGet(K_CHAR)) || list[0]);
 }
 function selectChar(ch) {
   selected = ch;
-  for (const b of $('#sel-grid').children) b.setAttribute('aria-checked', String(b.dataset.id === ch.id));
-  $('#sel-portrait').replaceWith(Object.assign(portrait(ch, 'big'), { id: 'sel-portrait' }));
-  $('#sel-name').textContent = ch.name;
+  for (const b of $('#sel-grid').querySelectorAll('[data-id]')) b.setAttribute('aria-checked', String(b.dataset.id === ch.id));
+  hero.set(ch);
+  label($('#sel-name'), ch.shortName || ch.name, { sizes: ['L', 'K', 'M'], maxW: view.W - 12, style: ch.kartColor, bounce: true, say: ch.name });
+  const pw = $('#sel-power');
+  pw.hidden = !ch.power?.name;
+  if (ch.power?.name) label(pw, ch.power.name, { sizes: ['M', 'S'], maxW: view.W - 20, style: 'sun', say: `Poder: ${ch.power.name}` });
   $('[data-act=confirm]').setAttribute('aria-label', `Correr com ${ch.name}`);
   const dl = $('#sel-stats'); dl.replaceChildren();
   for (const k of STAT_KEYS) {
-    const dt = document.createElement('dt'); dt.textContent = STAT_LABELS[k];
-    const dd = document.createElement('dd'); dd.setAttribute('aria-label', `${STAT_LABELS[k]} ${ch.stats[k]} de 5`);
-    for (let i = 1; i <= 5; i++) { const b = document.createElement('i'); if (i <= ch.stats[k]) b.className = 'on'; dd.append(b); }
-    dl.append(dt, dd);
+    const row = make('div'), dt = make('dt'), nm = make('dd', 'nm', STAT_LABELS[k], { size: 'T' }), dd = make('dd', 'pips'), i = make('i', 'ic');
+    paintIcon(i, assets.atlas, `st_${k}`); dt.append(i);
+    dd.setAttribute('role', 'img'); dd.setAttribute('aria-label', `${ch.stats[k]} de 5`);
+    for (let n = 1; n <= 5; n++) dd.append(make('i', n <= ch.stats[k] ? 'on' : ''));
+    row.append(dt, nm, dd); dl.append(row);
   }
 }
 
-// ---------- first-race tips (shown on the track, at the moment they matter) ----------
-// Steps: start (countdown: tap on "AGORA") -> steer (drag) -> box (arrow over the next item box) -> item (tap the button).
-const tut = { on: false, step: '', t: 0, steerT: 0, wantTips: false };
+// ---------- tutorial da primeira corrida: um gesto por vez, na hora em que ele serve; nunca para o jogo ----------
+// largada (toque no AGORA) -> arrastar -> caixa -> item -> derrapar -> poder. Depois da largada e do arrastar, a ordem
+// é a das oportunidades. globalThis.__corrida.tip diz qual dica está na tela.
+const tut = { on: false, cur: '', t: 0, rest: 0, steerT: 0, wantTips: false, seen: {} };
 const tipsDone = () => TIPS_PARAM === '0' || (TIPS_PARAM !== '1' && lsGet(K_TIPS) === 'done');
+const TIPS = {
+  steer: ['drag', 'Arraste', 'Arraste o dedo para os lados para virar'],
+  item: ['tap', 'Toque!', 'Toque na tela para usar o item'],
+  driftr: ['hold', 'Segure e solte', 'Segure na curva e solte para ganhar turbo'],
+  driftl: ['holdl', 'Segure e solte', 'Segure na curva e solte para ganhar turbo'],
+  power: ['swipe', 'Poder!', 'Deslize o dedo para cima para usar o poder'],
+};
 
 function tutStart() {
-  tut.on = tut.wantTips; tut.step = 'start'; tut.t = 0; tut.steerT = 0;
-  $('#tut').hidden = !tut.on;
-  
-  if (!tut.on) return;
-  setTip('');
+  tut.on = tut.wantTips; tut.cur = ''; tut.t = 0; tut.rest = 0; tut.steerT = 0; tut.seen = {};
+  showTip('');
 }
 function tutEnd(saved = true) {
   if (tut.on && saved) lsSet(K_TIPS, 'done');
-  tut.on = false; tut.wantTips = false; tut.step = '';
-  $('#tut').hidden = true;
-  
-  stats.tip = '';
+  tut.on = false; tut.wantTips = false;
+  showTip('');
 }
-function setTip(html, opts = {}) {
-  const el = $('#tut-text');
-  if (el.innerHTML !== html) el.innerHTML = html;
-  el.classList.toggle('now', !!opts.now);
-  $('.tut-card').hidden = !html;
-  $('#tut-finger').hidden = !opts.finger;
-  $('#tut-arrow').hidden = !opts.arrow;
-  stats.tip = html ? tut.step : '';
+function showTip(name, kind = '', str = '', say = '', style = 'white') {
+  if (stats.tip !== name) $('#say').textContent = say;
+  stats.tip = name;
+  hud.tip(kind, str, style);
 }
-function tutNext(step) { tut.step = step; tut.t = 0; }
-
+function tutPick(cur) {
+  tut.cur = cur; tut.t = 0;
+  const k = TIPS[cur];
+  if (k) showTip(cur.startsWith('drift') ? 'drift' : cur, ...k);
+}
+function tutDone(step) {
+  tut.seen[step] = true; tut.cur = ''; tut.rest = 0.7;
+  showTip('');
+  if (step === 'item') lsSet(K_TIPS, 'done');
+  if (tut.seen.item && tut.seen.power && tut.seen.drift) tutEnd();
+}
+function nextBox(me) {
+  let best = null;
+  for (const b of race.track.boxes) {
+    if (b.respawn > 0 || b.d < me.d + 20 || b.d > me.d + 420) continue;
+    if (!best || b.d < best.d - 1 || (Math.abs(b.d - best.d) <= 1 && Math.abs(b.x - me.x) < Math.abs(best.x - me.x))) best = b;
+  }
+  return best;
+}
 function tutUpdate(dt) {
   if (!tut.on || !race) return;
   const me = race.karts[race.playerIndex];
-  if (!me) return;
+  if (me.finished) { tutEnd(); return; }
+  if (race.state === COUNTDOWN) {
+    if (me.startTapped) showTip('start');
+    else if (race.countdown <= race.physics.startWindowSeconds) showTip('start', 'tap', 'Agora!', 'Toque agora', 'mint');
+    else showTip('start', 'wait', 'Espere', 'Espere e toque na hora do agora');
+    return;
+  }
+  if (stats.tip === 'start') { showTip(''); tut.rest = 0.7; }
+  if ((tut.rest -= dt) > 0) return;
   tut.t += dt;
-  const win = race.physics.startWindowSeconds;
-  switch (tut.step) {
-    case 'start':
-      if (race.state === COUNTDOWN) {
-        if (me.startTapped && race.countdown > win) setTip('Cedo demais! Na próxima, espere aparecer <b>AGORA</b>.');
-        else if (!me.startTapped && me.startTries > 0 && race.countdown > win) setTip('Cedo! Você tem mais uma chance: espere o <b>AGORA</b>.');
-        else if (me.startTapped) setTip('Boa! Agora espere o <b>VAI</b>.');
-        else if (race.countdown <= win) setTip('TOQUE AGORA!', { now: true });
-        else setTip('<b>Largada turbo:</b> espere e toque na tela quando aparecer <b>AGORA</b>.');
-      } else tutNext('steer');
+  const { seen } = tut, bend = curvAt(race.track, me.d + 70);
+  switch (tut.cur) {
+    case '':
+      if (!seen.steer) tutPick('steer');
+      else if (me.item && !seen.item) { if (race.playerAutoItem) tutDone('item'); else tutPick('item'); }
+      else if (me.light >= 1 && !seen.power) tutPick('power');
+      else if (!seen.box && !me.item && nextBox(me)) tutPick('box');
+      else if (!seen.drift && Math.abs(bend) > CURVE && me.z <= 0) tutPick(bend > 0 ? 'driftr' : 'driftl');
       break;
     case 'steer':
-      setTip('<b>Arraste o dedo</b> para os lados para virar. O kart acelera sozinho.', { finger: true });
       if (Math.abs(inp.steer) > 0.3) tut.steerT += dt;
-      if ((tut.steerT > 0.8 && tut.t > 2) || tut.t > 8) { if (tut.steerT > 0.8) toast('Isso!', 'good'); tutNext('box'); }
+      if ((tut.steerT > 0.8 && tut.t > 1.6) || tut.t > 6) tutDone('steer');
       break;
     case 'box': {
-      if (me.item) { tutNext('item'); break; }
-      let best = null;
-      for (const b of race.track.boxes) {
-        if (b.respawn > 0 || b.d < me.d + 12 || b.d > me.d + 300) continue;
-        if (!best || b.d < best.d - 1 || (Math.abs(b.d - best.d) <= 1 && Math.abs(b.x - me.x) < Math.abs(best.x - me.x))) best = b;
-      }
-      
-      setTip(best ? 'Passe por cima de uma <b>caixa</b> para ganhar um item.' : 'Logo vêm as <b>caixas</b>: passe por cima delas.');
-      if (tut.t > 30) tutEnd();
+      const b = nextBox(me);
+      if (me.item || !b || tut.t > 6) { tutDone('box'); break; }
+      const p = renderer.project(b.d, b.x, 20);
+      if (p.ok) { stats.tip = 'box'; hud.point(p.x, p.y); }
       break;
     }
-    case 'item':
-      
-      if (!me.item) { toast('Muito bem! Agora é com você.', 'good', 2); tutEnd(); break; }
-      setTip('Toque no <b>botão amarelo</b> ou dê um toque rápido na tela para usar o item.', { arrow: true });
-      if (tut.t > 10) tutEnd();
-      break;
-    default: break;
+    case 'item': if (!me.item || tut.t > 7) tutDone('item'); break;
+    case 'power': if (me.light < 1 || tut.t > 6) tutDone('power'); break;
+    default: if (tut.drifted || tut.t > 4.5 || (tut.t > 2 && Math.abs(bend) < CURVE / 2)) tutDone('drift');
   }
+  tut.drifted = false;
 }
+const CURVE = 0.0004;   // curvatura a partir da qual vale a pena derrapar
 
 // ---------- championship flow ----------
 function newChampionship() {
@@ -201,23 +233,19 @@ function newChampionship() {
   showIntro();
 }
 
-function syncTipsButton() {
-  const b = $('#btn-tips');
-  b.setAttribute('aria-pressed', String(tut.wantTips));
-  b.textContent = tut.wantTips ? 'Dicas na pista: ligadas' : 'Dicas na pista: desligadas';
-}
-
 function showIntro() {
   const ph = data.phases.phases[champ.phaseIndex];
   const n = data.phases.phases.length;
-  $('#intro-tag').textContent = `Fase ${champ.phaseIndex + 1} de ${n}`;
-  $('#intro-name').textContent = ph.name;
-  $('#intro-diff').textContent = `Dificuldade: ${ph.difficulty}`;
-  $('#intro-tip').textContent = ph.tip;
-  // tips on the track: offered in the first phase until the player finishes or skips them once
-  if (champ.phaseIndex === 0 && (tut.wantTips || !tipsDone())) tut.wantTips = TIPS_PARAM !== '0';
-  $('#btn-tips').hidden = champ.phaseIndex !== 0 || TIPS_PARAM === '0';
-  syncTipsButton();
+  label($('#intro-tag'), `Fase ${champ.phaseIndex + 1}`, { size: 'K', style: 'white', bounce: true, say: `Fase ${champ.phaseIndex + 1} de ${n}` });
+  // nome gigante, uma palavra por linha; "de", "do" e parecidas ficam pequenas
+  $('#intro-name').replaceChildren(...ph.name.split(' ').map((w) => make('span', 'lb', w, w.length < 3
+    ? { size: 'M', style: 'white' } : { sizes: ['X', 'W', 'L', 'K', 'M'], maxW: view.W - 6, style: 'sun', bounce: true })));
+  const level = { easy: 1, medium: 2, hard: 3 }[ph.cpuSkill] || 1, diff = $('#intro-diff');
+  diff.replaceChildren(...[1, 2, 3].map((i) => { const el = make('i', 'ic'); paintIcon(el, assets.atlas, i <= level ? 'ic_star' : 'ic_starx', 1); return el; }));
+  diff.setAttribute('role', 'img'); diff.setAttribute('aria-label', `Dificuldade: ${ph.difficulty}`);
+  $('#scr-intro').style.setProperty('--accent', ph.palette.accent);
+  // tutorial: só na primeira fase, até a pessoa terminar as dicas uma vez
+  tut.wantTips = champ.phaseIndex === 0 && TIPS_PARAM !== '0' && (tut.wantTips || !tipsDone());
   // preview: the new track behind the card
   race = startPhase(champ);
   renderer.setPhase(ph, race.track);
@@ -232,10 +260,10 @@ function beginRace() {
   race = startPhase(champ);
   race.playerAutoItem = params.get('autoitem') === '1' || lsGet('corrida-atomika:auto-item') === '1';   // optional aid
   renderer.setPhase(race.phase, race.track);
-  hud.reset(); fx.reset();
-  acc = 0; afterFinish = 0; lastItem = undefined; paused = false; prevPos = 99; posToastT = 0;
+  hud.reset(race); fx.reset();
+  power.reset(race.karts[race.playerIndex].char);
+  acc = 0; afterFinish = 0; lastItem = null; powerMax = 1; paused = false;
   setItemButton(null);
-  toast('');
   tutStart();
   mode = 'race';
   show('race');
@@ -244,54 +272,67 @@ function beginRace() {
 function endRace() {
   if (tut.on) tutEnd();
   const results = finishPhase(champ, race);
-  const meIdx = results.findIndex((r) => r.charId === champ.playerId);
-  const pos = meIdx + 1;
-  $('#res-title').textContent = pos === 1 ? 'Vitória! 1º lugar' : `Você chegou em ${pos}º`;
-  $('#res-sub').textContent = `${race.phase.name} · +${pointsFor(pos, data.points)} pontos`;
-  const ol = $('#res-table'); ol.replaceChildren();
-  for (const r of results) ol.append(row(r.position + 'º', charById(r.charId), fmtTime(r.time), `+${pointsFor(r.position, data.points)}`, '', r.charId === champ.playerId));
+  const pos = results.findIndex((r) => r.charId === champ.playerId) + 1;
   mode = 'menu-race';
-  audio.sfx(meIdx === 0 ? 'victory' : 'finish');
-  show('results');
+  audio.sfx(pos === 1 ? 'victory' : 'finish');
+  showResults(results, pos);
 }
 
-function row(pos, ch, sub, pts, ptsSub, me) {
-  const li = document.createElement('li');
-  if (me) li.className = 'me';
-  const p = document.createElement('span'); p.className = 'pos'; p.textContent = pos;
-  const n = document.createElement('span'); n.className = 'nm'; n.textContent = ch.shortName || ch.name;
-  if (me) { const y = document.createElement('span'); y.className = 'you'; y.textContent = 'você'; n.append(y); }
-  if (sub) { const s = document.createElement('small'); s.textContent = sub; n.append(s); }
-  const t = document.createElement('span'); t.className = 'pts'; t.textContent = pts;
-  if (ptsSub) { const s = document.createElement('small'); s.textContent = ptsSub; t.append(s); }
-  li.append(p, portrait(ch), n, t);
+function row(pos, ch, name, me) {
+  const li = make('li', me ? 'me' : ''), who = make('div', 'who'), pts = make('div', 'pts');
+  if (me) li.setAttribute('aria-current', 'true');
+  who.append(make('span', 'lb', name, { size: 'S' }));
+  li.append(make('span', 'pos', String(pos), { size: 'M', style: me ? 'white' : posStyle(pos), say: `${pos}º` }), face(ch), who, pts);
   return li;
+}
+const setPoints = (el, n, style = 'white') => label(el, String(n), { size: 'M', style, say: `${n} pontos` });
+
+/** Uma tela só: chegada da corrida com os pontos ganhos; em seguida os pontos somam e as linhas trocam para a geral. */
+function showResults(results, pos) {
+  label($('#res-title'), pos === 1 ? 'Vitória!' : `${pos}º lugar`, { sizes: ['X', 'W', 'L', 'K', 'M'], maxW: view.W - corner * 2, style: posStyle(pos), bounce: true });
+  const sub = $('#res-sub'), ol = $('#res-table'), over = championshipOver(champ), general = standingsList(champ);
+  label(sub, 'Corrida', { size: 'S', style: 'white' });
+  label($('#btn-next'), over ? 'Pódio!' : 'Próxima', { size: 'K', style: 'white', bounce: true, say: over ? 'Ver o pódio' : 'Próxima fase' });
+  const rows = results.map((r) => {
+    const s = general.find((g) => g.charId === r.charId), ch = charById(r.charId), li = row(r.position, ch, ch.shortName || ch.name, r.charId === champ.playerId);
+    const gain = pointsFor(r.position, data.points), tot = make('span', 'lb'), plus = make('span', 'lb', `+${gain}`, { size: 'S', style: r.isPlayer || r.charId === champ.playerId ? 'white' : 'mint', say: `mais ${gain}` });
+    setPoints(tot, s.points - gain); li.lastChild.append(plus, tot);
+    return { li, s, gain, tot, plus };
+  });
+  ol.replaceChildren(...rows.map((r) => r.li));
+  show('results');
+  clearTimeout(tableT);
+  const settle = (k) => {                                              // k 0..1: quanto dos pontos já somou
+    for (const r of rows) setPoints(r.tot, Math.round(r.s.points - r.gain * (1 - k)));
+    if (k < 1) { tableT = setTimeout(settle, 60, Math.min(1, k + 0.12)); return; }
+    tableT = setTimeout(reorder, 350);
+  };
+  const reorder = () => {
+    label(sub, 'Geral', { size: 'S', style: 'sun', say: 'Classificação geral' });
+    const from = new Map(rows.map((r) => [r, r.li.offsetTop]));
+    rows.sort((a, b) => general.indexOf(a.s) - general.indexOf(b.s));
+    ol.replaceChildren(...rows.map((r) => r.li));
+    rows.forEach((r, i) => {
+      label(r.li.firstChild, String(i + 1), { size: 'M', style: r.s.charId === champ.playerId ? 'white' : posStyle(i + 1), say: `${i + 1}º` });
+      r.plus.remove();
+      const dy = from.get(r) - r.li.offsetTop;
+      if (dy && !reducedMotion.matches) r.li.animate([{ transform: `translateY(${dy}px)` }, { transform: 'none' }], { duration: 480, easing: 'cubic-bezier(.3,1.3,.5,1)' });
+    });
+    if (rows.some((r) => from.get(r) !== r.li.offsetTop)) audio.sfx('click');
+  };
+  tableT = setTimeout(settle, 1100, 0);
 }
 const charById = (id) => data.characters.find((c) => c.id === id);
 
-function showStandings() {
-  const list = standingsList(champ);
-  const done = championshipOver(champ);
-  $('#std-sub').textContent = done ? 'Resultado final das 3 fases' : `Depois da fase ${champ.phaseIndex} de ${data.phases.phases.length}`;
-  const ol = $('#std-table'); ol.replaceChildren();
-  list.forEach((s, i) => ol.append(row(`${i + 1}º`, charById(s.charId), `tempo ${fmtTime(s.time)}`, `${s.points} pts`, s.last ? `+${s.last}` : '+0', s.charId === champ.playerId)));
-  $('#btn-next').textContent = done ? 'Ver pódio' : 'Próxima fase';
-  show('standings');
-}
-
 function showPodium() {
   const list = standingsList(champ);
-  podium.showTitle(true);
+  podium.showTitle(false);
   podium.start(list.slice(0, 3).map((s) => ({ char: charById(s.charId), points: s.points })));
   const myPos = list.findIndex((s) => s.charId === champ.playerId) + 1;
   const me = list[myPos - 1];
-  const band = $('#pod-band');
-  band.hidden = false;
-  band.textContent = myPos === 1 ? `Parabéns! 1º lugar com ${me.points} pontos!`
-    : myPos <= 3 ? `Muito bem! Você ficou em ${myPos}º com ${me.points} pontos.`
-      : `Você ficou em ${myPos}º lugar com ${me.points} pontos.`;
+  label($('#pod-title'), myPos === 1 ? 'Campeão!' : `${myPos}º lugar!`, { sizes: ['X', 'W', 'L'], maxW: view.W - 24, style: posStyle(myPos), bounce: true,
+    say: `Você terminou em ${myPos}º lugar com ${me.points} pontos` });
   $('#pod-actions').hidden = true;
-  $('#btn-pod-ranking').textContent = 'Salvar no ranking';
   mode = 'podium';
   audio.stopMusic();
   audio.sfx('victory');
@@ -301,7 +342,8 @@ function showPodium() {
 let pendingEntry = null, savedEntry = null;
 
 // ---------- ranking ----------
-function setNote(text, kind = '') { const n = $('#rank-note'); n.textContent = text; n.className = 'status' + (kind ? ' ' + kind : ''); }
+function setNote(text, style = 'soft', say = text) { label($('#rank-note'), text, { size: 'S', style, say }); }
+const syncName = () => { const v = $('#rank-name').value; label($('#rank-show'), v || 'Seu nome', { size: 'M', style: v ? 'ink' : { ramp: ['#b9a98a', '#a8987a'], hi: '#b9a98a', lo: '#a8987a', out: null, drop: null } }); };
 
 async function showRanking(from) {
   rankingReturn = from;
@@ -309,35 +351,33 @@ async function showRanking(from) {
   form.hidden = !pendingEntry;
   if (pendingEntry) {
     $('#rank-name').value = pendingEntry.name;
-    $('#rank-mine').textContent = `Seu resultado: ${pendingEntry.points} pontos · ${fmtTime(pendingEntry.time)}`;
+    syncName();
+    label($('#rank-mine'), `${pendingEntry.points} pontos`, { size: 'K', style: 'sun', bounce: true, say: `Seu resultado: ${pendingEntry.points} pontos em ${fmtTime(pendingEntry.time)}` });
   }
   $('#rank-table').replaceChildren();
-  setNote('Carregando o ranking…');
-  podium.showTitle(false);   // o título do pódio não aparece atrás do ranking
+  $('#rank-empty').hidden = true;
+  setNote('...', 'soft', 'Carregando o ranking');
   show('ranking');
   await fillRanking();
 }
 async function fillRanking(saveNote) {
-  let list = null, note = 'Ranking deste aparelho.', kind = '';
+  let list = null, note = ['Neste celular', 'soft', 'Ranking deste aparelho'];
   if (remoteEnabled()) {
     try { list = await topRemote(10); } catch { list = null; }
-    if (list) note = 'Ranking geral do evento.';
-    else { note = 'Sem conexão agora. Mostrando o ranking deste aparelho.'; kind = 'warn'; }
+    note = list ? ['Geral do evento', 'soft'] : ['Sem internet', 'sun', 'Sem conexão. Mostrando o ranking deste aparelho'];
   }
   if (!list) list = topLocal(10);
   const ol = $('#rank-table'); ol.replaceChildren();
-  if (!list.length) {
-    const li = document.createElement('li'); li.className = 'empty';
-    li.textContent = pendingEntry ? 'Ninguém no ranking ainda. Salve seu resultado e seja o primeiro!' : 'Ninguém no ranking ainda. Termine as 3 fases e seja o primeiro!';
-    ol.append(li);
-  }
+  $('#rank-empty').hidden = list.length > 0;
   list.forEach((e, i) => {
     const ch = charById(e.charId) || { id: e.charId, name: e.charId, initials: '?', kartColor: '#555' };
     const mine = savedEntry && e.date === savedEntry.date && e.points === savedEntry.points;
-    ol.append(row(`${i + 1}º`, { ...ch, shortName: e.name || 'Piloto' }, `${ch.shortName || ch.name} · ${fmtTime(e.time)}`, `${e.points} pts`, '', mine));
+    const li = row(i + 1, ch, e.name || 'Piloto', mine);
+    li.children[2].append(make('span', 'lb', fmtTime(e.time), { size: 'T', style: 'soft' }));
+    const p = make('span', 'lb'); setPoints(p, e.points, 'sun'); li.lastChild.append(p);
+    ol.append(li);
   });
-  if (saveNote) { note = saveNote[0]; kind = saveNote[1]; }
-  setNote(note, kind);
+  setNote(...(saveNote || note));
 }
 
 // ---------- HUD helpers ----------
@@ -345,35 +385,27 @@ function setItemButton(id) {
   const btn = $('#btn-item');
   btn.classList.toggle('empty', !id);
   btn.setAttribute('aria-label', id ? `Usar ${ITEM_NAMES[id]}` : 'Sem item');
-  $('#item-name').textContent = id ? ITEM_SHORT[id] : 'sem item';
-  const c = $('#item-icon');
-  const g = c.getContext('2d');
-  g.clearRect(0, 0, c.width, c.height);
-  if (id && !paintFrame(c, assets.atlas, `item_${id}`)) { c.width = 16; c.height = 16; g.fillStyle = '#0b1033'; g.fillRect(3, 3, 10, 10); }
+  paintItemFace($('#item-face'), assets.atlas, id);
 }
-/** Short message over the track. kind: good (green border), bad (red), info (yellow). */
-function toast(msg, kind = 'info', seconds = 1.3, small = '') {
-  const el = $('#toast');
-  el.className = msg ? kind : '';
-  el.textContent = msg;
-  if (small) { const s = document.createElement('small'); s.textContent = small; el.append(s); }
-  toastT = msg ? seconds : 0;
+/** Medidor do poder: enche com a luz; pronto, o botão acende e pula; em uso, esvazia. */
+function syncPower(me) {
+  const on = me.powerT > 0, ready = !on && me.light >= 1, btn = $('#btn-power');
+  if (on) powerMax = Math.max(powerMax, me.powerT); else powerMax = 0.01;
+  power.set(on ? me.powerT / powerMax : me.light || 0, on || ready);
+  if (btn.classList.contains('ready') !== ready) {
+    btn.classList.toggle('ready', ready);
+    btn.setAttribute('aria-label', ready ? 'Usar o poder' : 'Poder carregando');
+  }
 }
 
 function handleEvents(r) {
   fx.handle(r);                                                                  // sound, particles, camera (race-fx.js)
-  for (let i = 0; i < r.eventCount; i++) hud.event(r.events[i], r);              // messages and HUD reactions
-  r.eventCount = 0;
-}
-
-/** "Subiu para 3º!" when the player gains a position (after the start, at most every 2.5 s). */
-function positionFeedback(me, realDt) {
-  posToastT -= realDt;
-  if (race.state === RUNNING && !me.finished && race.t > 4 && me.pos < prevPos && posToastT <= 0 && toastT <= 0.3) {
-    toast(me.pos === 1 ? 'Você está em 1º!' : `Subiu para ${me.pos}º!`, 'good', 1.1);
-    posToastT = 2.5;
+  for (let i = 0; i < r.eventCount; i++) {
+    const e = r.events[i];
+    if (e.type === 'driftboost' && e.k === r.playerIndex) tut.drifted = true;
+    hud.event(e, r);                                                             // letreiros do HUD
   }
-  prevPos = me.pos;
+  r.eventCount = 0;
 }
 
 // ---------- main loop ----------
@@ -385,8 +417,6 @@ function frame(now) {
   if (fpsT >= 1) { stats.fps = fpsN / fpsT; fpsT = 0; fpsN = 0; }
   stats.frames++;
   if (realDt > 1 / 40) stats.slowFrames++;
-  if (toastT > 0 && (toastT -= realDt) <= 0) toast('');
-  if (padToastT > 0) padToastT -= realDt;
 
   if (mode === 'race' && race) {
     if (!paused) {
@@ -400,7 +430,7 @@ function frame(now) {
           aiControl(race, me, DT); inp.steer = me.steer; inp.drift = me.ai.drift;
           if (me.air && !me.tricked && me.vz < 40) inp.useItem = true;
           if (me.light >= 1 && race.rng.next() < 0.01) inp.usePower = true;
-          if (me.item && tut.step !== 'item') { me.isPlayer = false; aiUseItem(race, me, DT); me.isPlayer = true; }
+          if (me.item && tut.cur !== 'item') { me.isPlayer = false; aiUseItem(race, me, DT); me.isPlayer = true; }
           else if (me.item && tut.t > 1.5) inp.useItem = true;   // autopilot "reads" the tip, then taps the button
         }
         stepRace(race, DT, inp);
@@ -411,13 +441,16 @@ function frame(now) {
       handleEvents(race);
       fx.update(race, me, true);
       if (me.item !== lastItem) { lastItem = me.item; setItemButton(me.item); }
-      positionFeedback(me, realDt);
+      syncPower(me);
       tutUpdate(realDt * TIME_SCALE);
     }
     if (paused) fx.update(race, race.karts[race.playerIndex], false);
-    renderer.draw(race, race.karts[race.playerIndex], race.t, paused ? 0 : realDt);
+    renderer.draw(race, race.karts[race.playerIndex], race.t, paused ? 0 : realDt, !paused);
     if (race.state === DONE && !paused && afterFinish > 0.5) endRace();
     else if (race.state === DONE) afterFinish += realDt;
+  } else if (SOLID[stats.screen]) {
+    if (stats.screen === 'select') hero.draw(realDt, reducedMotion.matches);
+    else if (stats.screen === 'howto') help.draw(realDt, reducedMotion.matches);
   } else if (mode === 'podium') {
     podium.draw(realDt);
     if (podium.done() && $('#pod-actions').hidden) $('#pod-actions').hidden = false;
@@ -428,6 +461,7 @@ function frame(now) {
     stepRace(demo, DT, null); demo.eventCount = 0;
     if (demo.state === DONE || demo.t > 40) startDemo();
     renderer.draw(demo, demo.karts[demo.order[0]], demo.t, realDt, false);
+    logo.draw(realDt, reducedMotion.matches);
   }
 }
 
@@ -440,6 +474,7 @@ function startDemo(phaseIdx = 0) {
 }
 
 function toMenu(screen = 'title') {
+  clearTimeout(tableT);
   paused = false; champ = null; race = null; mode = 'menu';
   if (tut.on) tutEnd(false);
   startDemo(); audio.playMusic('titulo');
@@ -450,29 +485,20 @@ function toMenu(screen = 'title') {
 // ---------- wiring ----------
 function on(act, fn) { for (const b of document.querySelectorAll(`[data-act="${act}"]`)) b.addEventListener('click', () => { audio.sfx('click'); fn(); }); }
 
-function paintHowto() {
-  for (const el of document.querySelectorAll('#scr-howto [data-frame]')) {
-    if (el.firstChild) continue;
-    const c = document.createElement('canvas');
-    if (paintFrame(c, assets.atlas, el.dataset.frame)) el.append(c); else el.textContent = '?';
-  }
-}
-
 async function boot() {
   layout();
   addEventListener('resize', layout);
-  reducedMotion.addEventListener?.('change', () => renderer && renderer.setReducedMotion(reducedMotion.matches));
+  reducedMotion.addEventListener?.('change', () => { if (renderer) { renderer.setReducedMotion(reducedMotion.matches); hud.setReducedMotion(reducedMotion.matches); } });
   audio = createAudio({ muted: lsGet(K_MUTED) === '1' });
   const mute = $('#btn-mute'), sound = $('#btn-sound');
   const syncMute = () => {
     const m = audio.isMuted();
-    mute.classList.toggle('muted', m);
+    mute.setAttribute('aria-pressed', String(m));
+    if (assets) for (const el of [$('#mute-ic'), $('#sound-ic')]) paintIcon(el, assets.atlas, m ? 'ic_mute' : 'ic_sound');
     mute.setAttribute('aria-label', m ? 'Ligar som' : 'Desligar som');
-    sound.textContent = m ? 'Som: desligado' : 'Som: ligado';
     sound.setAttribute('aria-pressed', String(!m));
   };
   const toggleMute = () => { audio.unlock(); audio.setMuted(!audio.isMuted()); lsSet(K_MUTED, audio.isMuted() ? '1' : '0'); syncMute(); };
-  syncMute();
   mute.addEventListener('click', toggleMute);
   sound.addEventListener('click', toggleMute);
   // audio starts only after the first touch / key
@@ -484,60 +510,59 @@ async function boot() {
   assets = await loadAssets(data.phases.phases.map((p) => p.id));
   renderer = createRenderer(canvas, assets);
   renderer.setReducedMotion(reducedMotion.matches);
+  if (!loadFont(assets.atlas)) document.body.classList.add('noart');
   hud = createHud(renderer.ctx, assets.atlas);
+  hud.setReducedMotion(reducedMotion.matches);
   renderer.setHud(hud);
   fx = createRaceFx({ audio, renderer });
-  podium = createPodium(canvas, assets.atlas);
+  podium = createPodium(canvas, assets.atlas, '', { title: false });
+  logo = createLogo($('#logo'), assets.atlas); hero = createHero($('#hero'), assets.atlas);
+  power = createPowerFace($('#power-face'), assets.atlas); help = createHelp($('#howto'), assets.atlas);
+  paintStatic(document, assets.atlas);
+  paintIcon($('#rank-cup'), assets.atlas, 'ic_cup', 3);
+  syncMute();
+  layout();
   input = createInput({ surface: stage, itemButton: $('#btn-item'), powerButton: $('#btn-power'), unitPx,
     onTap: () => { if (mode === 'race' && race && race.state !== DONE) tapStart(race, race.playerIndex); } });
 
   on('play', () => { buildSelect(); show('select'); });
-  on('howto', () => { paintHowto(); show('howto'); });
+  $('#scr-title').addEventListener('click', (e) => { if (!e.target.closest('button')) $('[data-act=play]').click(); });   // tocar em qualquer lugar
+  on('howto', () => show('howto'));
   on('play-tips', () => { lsSet(K_TIPS, ''); tut.wantTips = true; buildSelect(); show('select'); });
   on('ranking', () => showRanking(mode === 'podium' ? 'podium' : 'title'));
   on('back', () => show('title'));
   on('confirm', () => newChampionship());
-  $('#btn-tips').addEventListener('click', () => {
-    audio.sfx('click');
-    tut.wantTips = !tut.wantTips;
-    if (!tut.wantTips) lsSet(K_TIPS, 'done');
-    syncTipsButton();
-  });
   on('start', () => beginRace());
   $('#btn-pause').addEventListener('click', () => { if (mode !== 'race') return; paused = true; audio.sfx('click'); show('pause'); });
-  $('#btn-tut-skip').addEventListener('click', () => { audio.sfx('click'); tutEnd(); toast('Dicas desligadas', 'info', 1); });
   on('resume', () => { paused = false; last = 0; show('race'); });
   on('restart', () => beginRace());
   on('quit', () => toMenu('title'));
-  on('to-standings', () => showStandings());
-  on('next', () => { if (championshipOver(champ)) showPodium(); else showIntro(); });
-  on('restart-all', () => toMenu('select'));
-  on('to-final-standings', () => { mode = 'menu-race'; showStandings(); });
+  on('next', () => { clearTimeout(tableT); if (championshipOver(champ)) showPodium(); else showIntro(); });
   on('again', () => { pendingEntry = null; toMenu('select'); });
   on('close-ranking', () => {
     if (rankingReturn === 'podium') { mode = 'podium'; show('podium'); } else show('title');
   });
   const name = $('#rank-name');
+  name.addEventListener('input', syncName);
   name.addEventListener('focus', () => document.body.classList.add('typing'));
   name.addEventListener('blur', () => { document.body.classList.remove('typing'); setTimeout(layout, 300); });
   $('#rank-form').addEventListener('submit', async (e) => {
     e.preventDefault();
     if (!pendingEntry) return;
     name.blur();
-    const nm = name.value.trim().replace(/\s+/g, ' ').slice(0, 16) || 'Piloto';
+    const nm = name.value.trim().replace(/\s+/g, ' ').slice(0, 12) || 'Piloto';
     lsSet(K_NAME, nm);
     const entry = { ...pendingEntry, name: nm };
     saveLocal(entry);
     savedEntry = entry;
     pendingEntry = null;
     $('#rank-form').hidden = true;
-    $('#btn-pod-ranking').textContent = 'Ranking';
-    let note = ['Salvo! Você está no ranking deste aparelho.', 'ok'];
+    let note = ['Salvo!', 'mint', 'Salvo no ranking deste aparelho'];
     if (remoteEnabled()) {
-      setNote('Enviando…');
+      setNote('...', 'soft', 'Enviando');
       let ok = false;
       try { ok = await saveRemote(entry); } catch { ok = false; }
-      note = ok ? ['Salvo no ranking do evento!', 'ok'] : ['Sem conexão agora. Seu resultado ficou salvo neste aparelho.', 'warn'];
+      note = ok ? ['Salvo!', 'mint', 'Salvo no ranking do evento'] : ['Salvo no celular', 'sun', 'Sem conexão. Seu resultado ficou salvo neste aparelho'];
     }
     await fillRanking(note);
   });
@@ -552,10 +577,10 @@ async function boot() {
 boot().catch((err) => {
   console.error(err);
   const box = $('#scr-loading');
-  box.replaceChildren();
-  const p = document.createElement('p'); p.className = 'sub mid';
-  p.textContent = 'Não deu para carregar o jogo. Confira a internet e tente de novo.';
-  const b = document.createElement('button'); b.className = 'btn primary big'; b.textContent = 'Tentar de novo';
+  document.body.classList.add('noart');
+  box.replaceChildren(); box.removeAttribute('aria-label');
+  const p = make('p', 'lb', 'Sem internet', { size: 'K', style: 'white', bounce: true, say: 'Não deu para carregar o jogo. Confira a internet.' });
+  const b = make('button', 'btn sun big', 'Tentar de novo', { size: 'M', style: 'white' });
   b.addEventListener('click', () => location.reload());
   box.append(p, b);
 });

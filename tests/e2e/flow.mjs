@@ -1,6 +1,8 @@
-// End-to-end flow on an emulated Pixel 5: title -> how to play -> select -> 3 phases (intro, race, results, standings) -> podium
-// -> ranking. Phase 1 shows the first-race tips on the track; the test checks them and then skips them with the "Pular" button
-// (other tests use ?tutorial=0 to never show them).
+// End-to-end flow on an emulated Pixel 5: title -> help -> select -> 3 phases (intro, race, results that turn into the
+// overall table) -> podium -> ranking. Phase 1 shows the first-race gestures on the track (__corrida.tip) without stopping
+// the game; using the first item saves them as done, and phase 2 must not show any (?tutorial=0 never shows them).
+// On every screenshot it also checks that visible text is always lettering (never a system font) and that touch targets
+// have at least 56 CSS px.
 // The player kart runs on autopilot (?autopilot=1) at 8x simulation speed. Fails on any console error.
 // Usage: node tests/e2e/flow.mjs   (screenshots in tests/e2e/output/)
 import { mkdirSync } from 'node:fs';
@@ -23,7 +25,23 @@ page.on('requestfailed', (r) => errors.push('request failed: ' + r.url()));
 page.on('response', (r) => { if (r.status() >= 400) errors.push(`${r.status()} ${r.url()}`); });
 
 let n = 0;
-const shot = async (name) => { await page.waitForTimeout(250); await page.screenshot({ path: `${OUT}${String(++n).padStart(2, '0')}-${name}.png` }); console.log('  ok', name); };
+const lint = async (name) => {
+  const bad = await page.evaluate(() => {
+    const out = [], seen = (el) => el.checkVisibility() && el.getBoundingClientRect().width > 1;
+    const w = document.createTreeWalker(document.querySelector('#stage'), NodeFilter.SHOW_TEXT);
+    while (w.nextNode()) { const el = w.currentNode.parentElement; if (w.currentNode.data.trim() && !el.closest('.sr') && seen(el)) out.push('texto sem letreiro: ' + w.currentNode.data.trim()); }
+    const st = document.querySelector('#stage').getBoundingClientRect();
+    for (const b of document.querySelectorAll('#stage button, #stage input')) {
+      if (!seen(b) || b.closest('#hud') && !document.querySelector('#scr-pause').hidden) continue;
+      const r = b.getBoundingClientRect(), what = b.id || b.dataset.act || b.dataset.id;
+      if (r.width < 55.5 || r.height < 55.5) out.push(`alvo pequeno: ${what} ${r.width.toFixed(0)}x${r.height.toFixed(0)}`);
+      if (r.left < st.left - 1 || r.right > st.right + 1 || r.top < st.top - 1 || r.bottom > st.bottom + 1) out.push('alvo cortado: ' + what);
+    }
+    return out;
+  });
+  if (bad.length) throw new Error(`${name}: ${bad.join('; ')}`);
+};
+const shot = async (name) => { await lint(name); await page.waitForTimeout(250); await page.screenshot({ path: `${OUT}${String(++n).padStart(2, '0')}-${name}.png` }); console.log('  ok', name); };
 const visible = (id, timeout = 15000) => page.waitForSelector(`#scr-${id}:not([hidden])`, { timeout });
 
 try {
@@ -36,14 +54,12 @@ try {
   await page.click('[data-act=confirm]');
   for (let phase = 1; phase <= 3; phase++) {
     await visible('intro'); await shot(`fase${phase}-apresentacao`);
-    if (phase === 1 && await page.isHidden('#btn-tips')) throw new Error('o botão de dicas devia aparecer na primeira fase');
     await page.click('[data-act=start]');
     if (phase === 1) {
-      await page.waitForSelector('.tut-card:not([hidden])', { timeout: 3000 }); await shot('dica-largada');
+      await page.waitForFunction(() => globalThis.__corrida.tip === 'start', null, { timeout: 3000 }); await shot('dica-largada');
+      await page.waitForFunction(() => globalThis.__corrida.tip === 'steer', null, { timeout: 20000 });
       await page.waitForFunction(() => globalThis.__corrida.tip === 'box', null, { timeout: 20000 }); await shot('dica-caixa');
-      await page.click('#btn-tut-skip');
-      await page.waitForSelector('.tut-card', { state: 'hidden', timeout: 2000 });
-      if (await page.evaluate(() => localStorage.getItem('corrida-atomika:tutorial')) !== 'done') throw new Error('pular as dicas devia ficar salvo');
+      await page.waitForFunction(() => localStorage.getItem('corrida-atomika:tutorial') === 'done', null, { timeout: 20000 });
     }
     await page.waitForTimeout(phase === 1 ? 300 : 1800); await shot(`fase${phase}-corrida`);
     if (phase === 1) {
@@ -51,9 +67,13 @@ try {
       await page.click('#btn-sound'); await page.click('#btn-sound'); await shot('pausa');
       await page.click('[data-act=resume]');
     }
-    if (phase === 2 && !(await page.isHidden('#btn-tips'))) throw new Error('as dicas só aparecem na primeira fase');
+    if (phase === 2 && await page.evaluate(() => globalThis.__corrida.tip !== '' || globalThis.__corrida.peek().tut.on)) throw new Error('as dicas só aparecem na primeira fase');
     await visible('results', 90000); await shot(`fase${phase}-resultado`);
-    await page.click('[data-act=to-standings]'); await visible('standings'); await shot(`fase${phase}-classificacao`);
+    // the same screen adds the points and reorders into the overall table
+    await page.waitForFunction(() => document.querySelector('#res-sub .sr').textContent === 'Classificação geral', null, { timeout: 8000 });
+    await page.waitForTimeout(500); await shot(`fase${phase}-classificacao`);
+    const pts = await page.$$eval('#res-table li .pts .sr', (l) => l.map((e) => parseInt(e.textContent, 10)));
+    if (pts.length !== 8 || pts.some((p, i) => i && p > pts[i - 1])) throw new Error('classificação fora de ordem: ' + pts);
     await page.click('[data-act=next]');
   }
   await visible('podium'); await page.waitForTimeout(1500); await shot('podio-subindo');
