@@ -75,7 +75,7 @@ const SOLID = { select: 1, howto: 1, results: 1, ranking: 1 };   // telas opacas
 let rankingReturn = 'title';
 function show(name) {
   for (const s of SCREENS) $(`#scr-${s}`).hidden = s !== name;
-  $('#hud').hidden = !(name === 'race' || name === 'pause');
+  $('#hud').hidden = name !== 'race';
   $('#btn-mute').hidden = name === 'race' || name === 'pause' || name === 'loading';   // in the race, sound lives in the pause menu
   stats.screen = name;
   if (name === 'title' && logo) logo.restart();
@@ -441,7 +441,7 @@ function frame(now) {
       syncPower(me);
       tutUpdate(realDt * TIME_SCALE);
     }
-    renderer.draw(race, race.karts[race.playerIndex], race.t, paused ? 0 : realDt);
+    renderer.draw(race, race.karts[race.playerIndex], race.t, paused ? 0 : realDt, !paused);
     if (race.state === DONE && !paused && afterFinish > 0.5) endRace();
     else if (race.state === DONE) afterFinish += realDt;
   } else if (SOLID[stats.screen]) {
