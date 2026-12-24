@@ -1,6 +1,6 @@
 // As manobras que dão graça à corrida, todas com um dedo: derrapagem com turbo, salto com manobra, vácuo,
 // passar raspando e medidor de luz. O poder de cada piloto fica em powers.js. Sem DOM e sem alocação: roda dentro de stepRace.
-import { curvAt, halfAt } from './track.js';
+import { curvAt, halfAt, FLY_H } from './track.js';
 import { emit } from './race.js';
 import { addCombo } from './powers.js';
 
@@ -8,10 +8,14 @@ export const DRIFT_LEVELS = Object.freeze([0.55, 1.25, 2.2]);         // carga (
 export const DRIFT_BOOST = Object.freeze([0, 0.55, 0.95, 1.5]);       // turbo (s) ao soltar em cada nível
 const LOCK_SECONDS = 0.16;   // arraste no fim por este tempo começa a derrapar
 const GRAVITY = 270, AIR_Z = 9;
-const SLIP_NEAR = 16, SLIP_FAR = 125, SLIP_SIDE = 13, SLIP_SECONDS = 1;
+// vácuo: atrás de alguém o kart ganha velocidade na hora; com o vácuo cheio, sair para o lado (ou encostar) solta um estilingue
+const SLIP_NEAR = 14, SLIP_FAR = 200, SLIP_SIDE = 17, SLIP_SECONDS = 0.9;
+export const SLIP_SPEED = 0.13;
+// direção no toque: o kart vai para onde o dedo vai e para quando ele para
+export const AIM = Object.freeze({ GAIN: 1.35, STIFF: 11, SPEED: 1.6, DRIFT_PUSH: 13, DRIFT_CURVE: 2.6e-4 });
 export const LIGHT_GAIN = Object.freeze({ light: 0.05, drift: 0.035, trick: 0.07, slip: 0.05, nearmiss: 0.08, hit: -0.1 });
 
-export const inAir = (k) => k.z > AIR_Z;
+export const inAir = (k) => k.z > AIR_Z && !k.fly;   // no voo com asas todos estão na mesma altura: batidas e itens valem
 
 export function addLight(race, k, v) {
   if (k.powerT > 0 && v > 0) return;
@@ -26,6 +30,32 @@ export function giveBoost(k, seconds) {
 }
 
 export function react(k, emote, seconds = 1.1) { if (k.emoteT <= 0.2) { k.emote = emote; k.emoteT = seconds; } }
+
+// ---------- direção no toque ----------
+/** `move`: quanto o dedo andou neste passo (px de 1/180 da tela). Guarda em k.aimV a velocidade lateral pedida. */
+export function steerByAim(race, k, move, dt) {
+  const lim = halfAt(race.track, k.d) + 1;
+  if (k.stunT > 0) k.aimX = k.x;
+  k.aimX = Math.max(-lim, Math.min(lim, k.aimX + move * AIM.GAIN));
+  const L = k.st.lateral * AIM.SPEED * (inAir(k) ? 0.8 : k.water ? 0.85 : 1);
+  k.aimV = Math.max(-L, Math.min(L, (k.aimX - k.x) * AIM.STIFF));
+  const look = Math.max(-1, Math.min(1, k.aimV / (k.st.lateral * 0.7)));
+  k.steer += (look - k.steer) * Math.min(1, dt * 14);
+}
+/** Derrapagem no toque: começa ao arrastar para dentro de uma curva e nunca puxa o kart. Solta ao tirar o dedo ou no fim da curva. */
+export function driftByAim(race, k, move, touching, dt) {
+  const c = curvAt(race.track, k.d + 30), sign = Math.abs(c) > AIM.DRIFT_CURVE ? (c > 0 ? 1 : -1) : 0;
+  k.pushX = Math.max(-40, Math.min(40, k.pushX * Math.max(0, 1 - 2.2 * dt) + move));
+  if (k.driftDir) {
+    k.straightT = sign === k.driftDir ? 0 : k.straightT + dt;
+    const out = !touching || k.pushX * k.driftDir < -16 || k.straightT > 0.25;
+    updateDrift(race, k, dt, k.steer, !out, out ? 0 : k.driftDir);
+    if (!k.driftDir) k.pushX = 0;
+    return;
+  }
+  k.straightT = 0;
+  updateDrift(race, k, dt, k.steer, touching, touching && sign && k.pushX * sign > AIM.DRIFT_PUSH ? sign : 0);
+}
 
 // ---------- derrapagem ----------
 /** `held`: o dedo continua na tela; `want`: pedido direto da CPU ou do piloto automático (-1, 0, 1). */
@@ -74,12 +104,23 @@ export const steerForDrift = (k, v) => Math.max(-1, Math.min(1, (v * k.driftDir 
 // ---------- salto ----------
 export function updateAir(race, k, dt) {
   if (k.trickT > 0) k.trickT -= dt;
+  const zn = k.zone;
+  if (zn && zn.type === 'air' && !k.finished) {   // trecho aéreo: asas abertas, altura constante, aros de luz
+    if (!k.fly) { k.fly = true; k.flyT = 0; k.vz = 0; if (k.driftDir) stopDrift(k); emit(race, 'takeoff', k.i, k.d, k.x); }
+    k.flyT += dt; k.air = true; k.tricked = true; k.vz = 0;
+    k.z += (FLY_H + Math.sin(race.t * 2.3 + k.i) * 2 - k.z) * Math.min(1, dt * 4);
+    for (const r of race.track.rings) if (k.d >= r.d && k.d - k.v * dt < r.d && Math.abs(k.x - r.x) < r.r - 3) {
+      giveBoost(k, 0.75); addLight(race, k, LIGHT_GAIN.trick); emit(race, 'hoop', k.i, r.d, r.x); addCombo(race, k);
+    }
+    return;
+  }
+  if (k.fly) { k.fly = false; k.flyT = 0; k.tricked = false; k.vz = 26; }   // fim do voo: cai e ainda dá tempo de uma manobra
   if (k.z <= 0) {
     if (k.finished || k.stunT > 0 || k.v < 90) return;
     for (const r of race.track.ramps) {
       const end = r.d + r.len;
       if (k.d >= end && k.d - k.v * dt < end + 1 && Math.abs(k.x - r.x) < r.w / 2 + 4) {
-        k.vz = 112 + 34 * Math.min(1.4, k.v / k.st.maxSpeed); k.z = 0.1; k.air = true; k.tricked = false;
+        k.vz = (r.wave ? 84 : 112) + 34 * Math.min(1.4, k.v / k.st.maxSpeed); k.z = 0.1; k.air = true; k.tricked = false;
         if (k.driftDir) stopDrift(k);
         emit(race, 'jump', k.i, k.d, k.x);
         k.ai.trick = !k.isPlayer && race.rng.next() < (race.skill.trickSkill ?? 0.5);
@@ -109,16 +150,25 @@ export function doTrick(race, k) {
 // ---------- vácuo ----------
 export function updateSlip(race, k, dt) {
   if (k.slipCd > 0) k.slipCd -= dt;
-  let on = false;
-  if (k.stunT <= 0 && !k.finished && k.z <= 0 && k.boostT <= 0 && !(k.slipCd > 0)) {
+  let lead = -1, near = SLIP_FAR, side = false;
+  if (k.stunT <= 0 && !k.finished && !inAir(k) && !(k.slipCd > 0)) {
     for (const o of race.karts) {
-      const dd = o.d - k.d;
-      if (dd > SLIP_NEAR && dd < SLIP_FAR && Math.abs(o.x - k.x) < SLIP_SIDE && o.v > 60) { on = true; break; }
+      const dd = o.d - k.d; if (o === k || dd < 0 || dd > near || o.v < 60 || o.finished) continue;
+      const dx = Math.abs(o.x - k.x);
+      if (dd > SLIP_NEAR && dx < SLIP_SIDE) { near = dd; lead = o.i; } else if (dd < 90 && dx < 40) side = true;
     }
   }
-  if (!on) { k.slipT = Math.max(0, k.slipT - dt * 2); return; }
-  k.slipT += dt;
-  if (k.slipT >= SLIP_SECONDS) { k.slipT = 0; k.slipCd = 2.5; giveBoost(k, 0.8); addLight(race, k, LIGHT_GAIN.slip); emit(race, 'slip', k.i, k.d, k.x); addCombo(race, k); }
+  k.slipOn = lead;
+  if (lead >= 0) {
+    const was = k.slipT;
+    k.slipT = Math.min(1, k.slipT + dt / SLIP_SECONDS);
+    k.slip = Math.min(1, k.slip + dt * 2.4);
+    if (was < 0.3 && k.slipT >= 0.3) emit(race, 'slipin', k.i, k.d, lead);
+    return;
+  }
+  if (k.slipT >= 1 && side) { k.slipCd = 1.6; giveBoost(k, 0.8); addLight(race, k, LIGHT_GAIN.slip); emit(race, 'slip', k.i, k.d, k.x); addCombo(race, k); k.slipT = 0; }
+  k.slipT = Math.max(0, k.slipT - dt * 1.4);
+  k.slip = Math.max(0, k.slip - dt * 2);
 }
 
 // ---------- luzes e quase batidas ----------

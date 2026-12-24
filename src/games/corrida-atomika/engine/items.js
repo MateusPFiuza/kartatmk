@@ -21,6 +21,18 @@ export function itemProbabilities(position, cfg) {
   return out;
 }
 
+/** Força do item: 0 defesa, 1 ataque e velocidade, 2 virada. A moldura do botão mostra. */
+export const ITEM_TIER = Object.freeze({ shield: 0, blackhole: 0, turbo: 1, comet: 1, magnet: 1, triple: 2, pulse: 2, nova: 2 });
+
+/** Quanto mais atrás, melhor o item: além da colocação, conta a distância até o líder. */
+export function luckyPosition(position, gap, cfg, last = 8) {
+  if (position <= 1) return position;
+  const g = cfg.gapSteps || [];
+  let p = position;
+  for (const s of g) if (gap > s) p++;
+  return Math.min(last, p);
+}
+
 export function rollItem(position, cfg, rng) {
   const w = bracketFor(position, cfg).weights;
   const minPulse = cfg.items.pulse.minPosition;

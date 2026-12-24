@@ -1,9 +1,10 @@
 // Câmera de perseguição em pseudo-3D: a câmera fica baixa, atrás do kart, e a pista tem perspectiva real, relevo e
 // cenário nas laterais. O chão é desenhado linha a linha num buffer de pixels; karts e objetos são sprites por cima.
 // O HUD fica em hud.js. Sem alocação de memória por quadro.
-import { centerAt, slopeAt, halfAt, elevAt } from '../engine/track.js';
+import { centerAt, slopeAt, halfAt, elevAt, curvAt, dropAt, FLY_H } from '../engine/track.js';
 import { kartScale, powerOf } from '../engine/powers.js';
 import { createPowerFx } from './power-fx.js';
+import { createMotion } from './motion.js';
 import { view } from './view.js';
 
 // ---------- câmera (unidades da pista) ----------
@@ -37,6 +38,13 @@ function shade(u, f) {
 const lerp = (a, b, f) => a + (b - a) * f;
 const hash = (n) => { let h = Math.imul(n ^ 0x9e3779b9, 0x85ebca6b); h ^= h >>> 13; h = Math.imul(h, 0xc2b2ae35); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 
+// O que se vê lá embaixo no voo: manchas orgânicas que se repetem a cada 64 células (plantações, nuvens ou lava, conforme a fase)
+const lowTex = new Uint8Array(4096);
+for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) {
+  const T = Math.PI / 32, a = Math.sin(x * T * 2 + Math.sin(y * T * 3) * 1.4) + Math.sin(y * T * 2 + Math.sin(x * T * 2) * 1.8), b = Math.sin(x * T * 3 + y * T * 2 + 1) + Math.sin(y * T * 5 - x * T * 2);
+  lowTex[y << 6 | x] = a + b * 0.45 > 1.15 ? 28 : b > 0.35 ? 20 : 16;
+}
+
 export function createRenderer(canvas, assets) {
   const ctx = canvas.getContext('2d', { alpha: false });
   const atlas = assets.atlas;
@@ -44,9 +52,10 @@ export function createRenderer(canvas, assets) {
   const sy = new Float32Array(N), sx = new Float32Array(N), clip = new Float32Array(N);
   const sprites = Array.from({ length: MAX_SPRITES }, () => ({ d: 0, kind: 0, ref: null }));
   const order = new Int16Array(MAX_SPRITES);
-  const particles = Array.from({ length: MAX_PARTICLES }, () => ({ life: 0, max: 1, d: 0, x: 0, h: 0, vd: 0, vx: 0, vh: 0, g: 0, size: 1, color: '#fff' }));
+  const particles = Array.from({ length: MAX_PARTICLES }, () => ({ life: 0, max: 1, d: 0, x: 0, h: 0, vd: 0, vx: 0, vh: 0, g: 0, size: 1, color: '#fff', puff: false }));
   const proj = { x: 0, y: 0, s: 0, clip: 0, ok: false };
-  const cam = { x: 0, back: 0, f: 0, e: 0, pitch: 0, camD: 0, refD: 0, slope: 0, hy: 0, side: 0, boost: 0, init: false };
+  const cam = { x: 0, back: 0, f: 0, e: 0, pitch: 0, camD: 0, refD: 0, slope: 0, hy: 0, side: 0, boost: 0, slip: 0, h: CAM_H, init: false };
+  let introT = 0, introMax = 1;
   let track = null, phase = null, bg = null, FP = null, props = [], hud = null, reduced = false;
   let shake = 0, flashT = 0, flashMax = 1, flashColor = '#fff', sparkT = 0;
   const groundTex = new Uint8Array(1024), roadTex = new Uint8Array(1024);
@@ -71,12 +80,17 @@ export function createRenderer(canvas, assets) {
     FP = Array.from({ length: FOGS }, (_, i) => {
       const f = Math.pow(i / (FOGS - 1), 1.35) * 0.9, m = (v) => mix(v, fog, f);
       const g = [u('groundA', c.shoulder), u('groundB', c.space)], r = [u('road'), u('roadAlt')];
-      const pal = new Uint32Array(16);
+      const pal = new Uint32Array(32);
+      // 16: chão lá embaixo no voo; 24: água
+      for (const [at, ka, kb] of [[16, 'airA', 'airB'], [24, 'waterA', 'waterB']]) for (let a = 0; a < 2; a++) {
+        const v = u(a ? kb : ka, c.space2), q = at + a * 4; pal[q] = m(v); pal[q + 1] = m(shade(v, 1.16)); pal[q + 2] = m(shade(v, 0.84));
+      }
       for (let a = 0; a < 2; a++) {
         pal[a * 4] = m(g[a]); pal[a * 4 + 1] = m(shade(g[a], 1.14)); pal[a * 4 + 2] = m(shade(g[a], 0.82));
         pal[8 + a * 4] = m(r[a]); pal[8 + a * 4 + 1] = m(shade(r[a], 1.1)); pal[8 + a * 4 + 2] = m(shade(r[a], 0.88));
       }
-      return { pal, curbA: m(u('curbA')), curbB: m(u('curbB')), edge: m(hexToU32('#f4f6ff')), line: m(u('line')), rough: m(u('shoulder')), roughB: m(shade(u('shoulder'), 1.3)),
+      { const v = u('airC', c.space2); pal[28] = m(v); pal[29] = m(shade(v, 1.1)); pal[30] = m(shade(v, 0.88)); }
+      return { pal, foam: m(u('waterFoam', '#e8fbff')), cliff: m(shade(g[0], 0.62)), cliffB: m(shade(g[1], 0.5)), curbA: m(u('curbA')), curbB: m(u('curbB')), edge: m(hexToU32('#f4f6ff')), line: m(u('line')), rough: m(u('shoulder')), roughB: m(shade(u('shoulder'), 1.3)),
         boost: m(u('boost')), boostB: m(shade(u('boost'), 0.62)), dust: m(u('dust')), dustB: m(shade(u('dust'), 0.7)), rampA: m(u('rampA', '#ff8a3a')), rampB: m(u('rampB', '#fff2c0')), white: m(0xffffffff), black: m(0xff181010) };
     });
     // cenário lateral: sorteado uma vez por pista, sempre igual para a mesma fase
@@ -84,16 +98,24 @@ export function createRenderer(canvas, assets) {
     const kinds = ph.scenery || [];
     let id = 0; for (const ch of ph.id) id = (id * 31 + ch.charCodeAt(0)) | 0;
     for (const k of kinds) {
-      if (k.at) { for (const d of k.at) props.push({ d, side: 0, x: k.x || 0, k, flip: false }); continue; }
+      if (k.at) { for (const d of k.at) props.push({ d, side: 0, x: k.x || 0, k, flip: false, zone: null }); continue; }
+      if (k.zone) {   // só dentro dos trechos de água ou de voo
+        for (const z of tr.zones) if (z.type === k.zone) for (let d = z.d + 30, n = 0; d < z.end - 20; d += k.every, n++) {
+          const side = k.side || (n & 1 ? 1 : -1);
+          props.push({ d: d + hash(id + n * 23 + k.every) * k.every * 0.4, side, x: (k.min || 14) + hash(id + n * 29 + k.every) * (k.spread || 60), k, flip: side > 0, zone: z });
+        }
+        continue;
+      }
       let d = 60 + hash(id + props.length) * k.every, n = 0;
       while (d < tr.total - 100) {
         const r = hash(id * 3 + n * 17 + k.every), side = k.side || (r < 0.5 ? -1 : 1);
-        props.push({ d, side, x: (k.min || 14) + hash(id + n * 29) * (k.spread || 60), k, flip: side > 0 });
+        if (!tr.zones.some((z) => d > z.d - 20 && d < z.end + 20)) props.push({ d, side, x: (k.min || 14) + hash(id + n * 29) * (k.spread || 60), k, flip: side > 0, zone: null });
         d += k.every * (0.6 + hash(id + n * 41 + 7) * 0.8); n++;
       }
     }
     props.sort((a, b) => a.d - b.d);
     for (const p of particles) p.life = 0;
+    motion.reset(ph);
     cam.init = false;
   }
 
@@ -103,8 +125,13 @@ export function createRenderer(canvas, assets) {
     const f0 = W * 1.0, back0 = f0 / PLAYER_SCALE * (264 / W);
     const a = cam.init ? Math.min(1, dt * 7) : 1, slow = cam.init ? Math.min(1, dt * 3.2) : 1;
     cam.boost = lerp(cam.boost, boost, boost ? Math.min(1, dt * 9) : slow);
-    cam.f = f0 * (1 - 0.13 * cam.boost);
-    cam.back = back0 * (1 + 0.05 * cam.boost);
+    cam.slip = lerp(cam.slip, k.slip || 0, slow);
+    cam.f = f0 * (1 - 0.13 * cam.boost - 0.05 * cam.slip);
+    // abertura: a câmera desce do alto até ficar atrás do kart
+    if (introT > 0) introT = Math.max(0, introT - dt);
+    const q = introT / introMax, e = reduced ? 0 : q * q * (3 - 2 * q);
+    cam.h = CAM_H + 95 * e;
+    cam.back = back0 * (1 + 0.05 * cam.boost) + 330 * e;
     const drift = (k.driftDir || 0) * (k.driftT > 0 ? 1 : 0);
     cam.side = lerp(cam.side, drift, slow);
     cam.x = lerp(cam.x, k.x * 0.86 - cam.side * 9, a);
@@ -126,7 +153,7 @@ export function createRenderer(canvas, assets) {
     const s = cam.f / z;
     proj.s = s;
     proj.x = W / 2 + (worldX(d) + x - cam.x) * s;
-    proj.y = cam.hy + (CAM_H + cam.e - elevAt(track, d) - h) * s;
+    proj.y = cam.hy + (cam.h + cam.e - elevAt(track, d) - h) * s;
     // linha da crista mais próxima: o que estiver abaixo dela está escondido atrás do morro
     const i = Math.min(N - 1, Math.max(0, (Math.log(z / Z_NEAR) / Math.log(Z_FAR / Z_NEAR) * (N - 1)) | 0));
     proj.clip = clip[i];
@@ -140,7 +167,7 @@ export function createRenderer(canvas, assets) {
     let pz = 0, py = 0, px = 0;
     for (let i = 0; i < N; i++) {
       const z = zs[i], d = cam.camD + z, s = cam.f / z;
-      const y = cam.hy + (CAM_H + cam.e - elevAt(track, d)) * s;
+      const y = cam.hy + (cam.h + cam.e - elevAt(track, d) + dropAt(track, d)) * s;
       const x = W / 2 + (worldX(d) - cam.x) * s;
       sy[i] = y; sx[i] = x; clip[i] = top;
       if (i === 0) {
@@ -171,6 +198,9 @@ export function createRenderer(canvas, assets) {
     const cl = Math.max(0, Math.min(W, Math.round(rl - cw))), cr = Math.max(0, Math.min(W, Math.round(rr + cw)));
     const gl = Math.max(0, Math.min(W, Math.round(rl - cw - sh))), gr = Math.max(0, Math.min(W, Math.round(rr + cw + sh)));
     const near = s > 0.5;
+    const dr = dropAt(tr, d);
+    if (dr > 0) { lowRow(base, d, di, s, inv, cx, F, dr, near, race.t); return; }
+    for (let i = 0; i < tr.zones.length; i++) { const q = tr.zones[i]; if (q.type === 'water' && d >= q.d && d < q.end) { waterRow(base, d, di, s, inv, cx, F, near, race.t, xl, xr, q); return; } }
     // terreno: xadrez grande + textura (perto) ou faixas (longe)
     if (near) {
       const tv = (di & 31) << 5;
@@ -218,6 +248,33 @@ export function createRenderer(canvas, assets) {
       }
     }
   }
+  /** Chão visto do alto durante o voo: quadros largos de campo, ou a parede do barranco nas pontas. */
+  function lowRow(base, d, di, s, inv, cx, F, dr, near, t) {
+    if (dr < 228) {   // barranco com os pilares da ponte
+      for (let x = 0, u = (0 - cx) * inv + 48000; x < W; x++, u += inv) buf[base + x] = u % 46 < 15 ? F.cliff : F.cliffB;
+      return;
+    }
+    const pal = F.pal, v = (Math.floor(d / 11) & 63) << 6, tv = ((di >> 1) & 31) << 5, k = near ? 1 : 0;
+    for (let x = 0, u = (0 - cx) * inv + 48000; x < W; x++, u += inv) buf[base + x] = pal[lowTex[v | (Math.floor(u / 13) & 63)] + k * groundTex[tv | ((u >> 1) & 31)]];
+  }
+  /** Rio: ondas que correm, faixas de reflexo e espuma marcando a raia. */
+  function waterRow(base, d, di, s, inv, cx, F, near, t, xl, xr, z) {
+    const pal = F.pal, sh = Math.sin(d * 0.09 + t * 2.6) * 7, band = Math.floor((d + Math.sin(d * 0.021) * 18 - t * 26) / 30) & 1;
+    if (near) {
+      const tv = ((di + (t * 20 | 0)) & 31) << 5;
+      for (let x = 0, u = (0 - cx) * inv + 40000 + sh; x < W; x++, u += inv) buf[base + x] = pal[24 + (((Math.floor(u / 58) & 1) ^ band) << 2) + groundTex[tv | ((u >> 1) & 31)]];
+    } else buf.fill(pal[24 + (band << 2)], base, base + W);
+    const e = Math.min(1, (d - z.d) / 18, (z.end - d) / 18);
+    if (e < 1 && Math.floor(d / 4) & 1) { buf.fill(F.foam, base, base + W); return; }
+    const fw = Math.max(1, Math.round(2.6 * s)), wob = Math.round(Math.sin(d * 0.16 + t * 4) * 2.2 * s);
+    if ((Math.floor(d / 13) + Math.floor(t * 3)) % 3) { const a = clampX(xl + wob), b = clampX(xr + wob); buf.fill(F.foam, base + a, base + Math.min(W, a + fw)); buf.fill(F.foam, base + Math.max(0, b - fw), base + b); }
+    const tr = track;
+    for (let i = 0; i < tr.boosts.length; i++) {   // corredeira: setas claras na água
+      const q = tr.boosts[i]; if (d < q.d || d > q.d + q.len) continue;
+      const a = clampX(cx + (q.x - q.w / 2) * s), b = clampX(cx + (q.x + q.w / 2) * s), mid = cx + q.x * s, ph = (d - q.d) / 13 - t * 5, st = inv / 13;
+      for (let x = a; x < b; x++) if (Math.floor(ph + Math.abs(x - mid) * st) & 1) buf[base + x] = F.foam; else buf[base + x] = F.boost;
+    }
+  }
   const clampX = (x) => (x < 0 ? 0 : x > W ? W : Math.round(x));
   function band1(base, a, b, lo, hi, c) { const p = Math.max(lo, Math.round(a)), q = Math.min(hi, Math.max(p + 1, Math.round(b))); if (q > p) buf.fill(c, base + p, base + q); }
 
@@ -252,6 +309,7 @@ export function createRenderer(canvas, assets) {
   }
   const has = (n) => !!atlas.frames[n];
   const pfx = createPowerFx({ ctx, project, blit, atlas });
+  const motion = createMotion({ ctx, project, blit, atlas, view, cam, isReduced: () => reduced });
 
   function kartFrame(k) {
     const p = `kart_${k.charId}_`;
@@ -259,9 +317,10 @@ export function createRenderer(canvas, assets) {
       const a = Math.floor(k.stunT > 0 ? k.spin * 1.6 : (1 - k.trickT / (k.trickMax || 0.5)) * 8) & 7;
       return has(p + 'spin7') ? `${p}spin${a}` : `${p}spin${a >> 1}`;
     }
-    if ((k.z || 0) > 6 && has(p + 'air')) return p + 'air';
-    if (k.boostT > 0 && !(k.driftT > 0) && Math.abs(k.steer) < 0.3 && has(p + 'b')) return p + 'b';
-    const st = k.driftT > 0 ? k.driftDir * 2 : k.steer > 0.75 ? 1.5 : k.steer < -0.75 ? -1.5 : k.steer;
+    if ((k.z || 0) > 6 && !k.fly && has(p + 'air')) return p + 'air';
+    const look = k.aiming ? k.steer + curvAt(track, k.d + 24) * 720 : k.steer;   // no toque o kart acompanha a curva sozinho: o desenho inclina junto
+    if (k.boostT > 0 && !(k.driftT > 0) && Math.abs(look) < 0.3 && has(p + 'b')) return p + 'b';
+    const st = k.driftT > 0 ? k.driftDir * 2 : look > 0.75 ? 1.5 : look < -0.75 ? -1.5 : look;
     if (st >= 2) return has(p + 'r2') ? p + 'r2' : p + 'r';
     if (st <= -2) return has(p + 'l2') ? p + 'l2' : p + 'l';
     if (Math.abs(st) >= 1.5 && has(p + 'lm')) return p + (st > 0 ? 'rm' : 'lm');
@@ -273,7 +332,7 @@ export function createRenderer(canvas, assets) {
   function drawKart(k, p, t, dt) {
     const s = p.s, x = p.x, y0 = p.y, cl = p.clip, w = KART_W * s * kartScale(k), z = k.z || 0;
     // sombra: fica no chão mesmo quando o kart pula
-    if (y0 < cl + 2) {
+    if (y0 < cl + 2 && !k.fly && !k.water) {
       const sw = w * 0.74 / (1 + z * 0.012), sh = Math.max(1, w * 0.13);
       ctx.fillStyle = 'rgba(8,4,24,0.45)';
       for (let i = 0; i < 4; i++) { const f = Math.sqrt(1 - Math.pow((i - 1.5) / 2.2, 2)); ctx.fillRect(Math.round(x - sw * f / 2), Math.round(y0 - sh * 0.8 + i * sh / 4), Math.round(sw * f), Math.max(1, Math.ceil(sh / 4))); }
@@ -281,7 +340,9 @@ export function createRenderer(canvas, assets) {
     if (k.landT > 0) k.landT -= dt;
     const q = k.landT > 0 ? Math.sin(k.landT / 0.22 * Math.PI) * 0.2 : 0;
     const bob = k.v > 40 && z <= 0 && s > 1 ? ((t * 14 + k.i) | 0) & 1 : 0;
-    const y = y0 - z * s - bob;
+    const sq = motion.spring(k, dt), float = k.water ? (Math.sin(t * 5.2 + k.i * 1.7) * 1.4 - 2.5) * s : 0;
+    const y = y0 - z * s - bob - float;
+    motion.gearBehind(k, x, y, w, t, cl);
     if (y < cl + 4) pfx.behind(k, x, y, w, t, cl);
     if (k.boostT > 0 && !(k.stunT > 0)) {
       const fw = WORLD_W.flame * s * (0.9 + (((t * 24) | 0) & 1) * 0.35);
@@ -292,7 +353,8 @@ export function createRenderer(canvas, assets) {
     const fr = kartFrame(k), f = atlas.frames[fr], nat = f?.w || 28;
     let fw = w * nat / (f?.kartPx || atlas.kartPx);
     if (Math.abs(fw / nat - 1) < 0.07) fw = nat;   // perto do tamanho original: pixels 1 para 1, sem falhas
-    blit(fr, x, y, fw, cl, false, 1 + q, 1 - q);
+    blit(fr, x, y, fw, cl, false, 1 + q - sq, 1 - q + sq);
+    motion.gearFront(k, x, y0, w, t, cl);
     if (y < cl + 4) pfx.front(k, x, y, w, t, cl);
     if (k.shieldT > 0) {
       ctx.globalAlpha = k.shieldT < 1.2 && ((t * 10) | 0) & 1 ? 0.35 : 0.85;
@@ -300,7 +362,7 @@ export function createRenderer(canvas, assets) {
       ctx.globalAlpha = 1;
     }
     if (k.emoteT > 0 && k.z <= 0 && s > 0.5 && !k.isPlayer) blit('emote_' + k.emote, x + w * 0.3, y - w * 0.95 - Math.abs(Math.sin(k.emoteT * 7)) * w * 0.08, w * 0.34, cl);
-    if (k.slipT > 0.15 && k.isPlayer) windLines(x, y, w, t, k.slipT);
+    if (k.slip > 0.1 && k.isPlayer) windLines(x, y, w, t, k.slip);
     if (k.stunT > 0 && s > 0.6) {
       for (let i = 0; i < 4; i++) {
         const a = t * 8 + i * 1.571, r = Math.max(1, Math.round(s * 0.9));
@@ -333,7 +395,11 @@ export function createRenderer(canvas, assets) {
     for (const b of track.boxes) if (b.respawn <= 0) add(b.d, 1, b);
     for (const l of track.lights) if (!(l.taken > 0)) add(l.d, 6, l);
     for (const r of track.ramps) add(r.d + r.len, 8, r);
-    for (const p of props) { if (p.d > far) break; add(p.d, 7, p); }
+    for (const r of track.rings) add(r.d, 11, r);
+    for (const p of props) {
+      if (p.k.move) { const z = p.zone; p.now = z.d + ((p.d - z.d + t * p.k.move) % z.len + z.len) % z.len; } else p.now = p.d;
+      add(p.now, 7, p);
+    }
     for (let i = 0; i < n; i++) order[i] = i;
     for (let i = 1; i < n; i++) {
       const v = order[i], dv = sprites[v].d; let j = i - 1;
@@ -346,15 +412,24 @@ export function createRenderer(canvas, assets) {
       if (sp.kind === 10) { pfx.ring(r, race, t); continue; }
       if (sp.kind === 8) {   // rampa: a borda da frente fica no chão e a de trás levanta
         const p = project(r.d, r.x);
-        if (p.ok) blit('ramp', p.x, p.y + 3 * p.s, (r.w + 4) * p.s, p.clip);
+        if (p.ok) { if (focus && focus.d > r.d + 4) continue;   // já passou por ela: não tapa a tela
+          if (r.wave) blit('onda', p.x, p.y + (4 + Math.sin(t * 4) * 1.5) * p.s, (r.w + 10) * p.s, p.clip, ((t * 5) | 0) & 1, 1, 0.62);
+          else blit('ramp', p.x, p.y + 3 * p.s, (r.w + 4) * p.s, p.clip, false, 1, r.w > 90 ? 0.5 : 1); }
+        continue;
+      }
+      if (sp.kind === 11) {
+        const p = project(r.d, r.x, FLY_H - r.r + 6);
+        if (p.ok) { const hit = race.t - (r.hitT ?? -9) < 0.35 ? 1.25 : 1; blit('aro', p.x, p.y, r.r * 2.3 * p.s * hit * (1 + Math.sin(t * 4 + r.d) * 0.02), p.clip); }
         continue;
       }
       if (sp.kind === 7) {
-        const p = project(r.d, r.side ? r.side * (halfAt(track, r.d) + race.physics.shoulder + r.x) : r.x);
-        if (p.ok) blit(r.k.frames ? r.k.frames[(t * (r.k.fps || 6) | 0) % r.k.frames.length] : r.k.frame, p.x, p.y + (r.k.sink || 0) * p.s, r.k.w * p.s, p.clip, r.flip && !r.k.noflip);
+        const bobZ = (r.k.z || 0) + (r.k.bob ? Math.sin(t * 0.9 + r.d) * r.k.bob : 0);
+        const p = project(r.now, r.side ? r.side * (halfAt(track, r.now) + race.physics.shoulder + r.x) : r.x, bobZ);
+        if (p.ok && r.k.anim && p.s > 0.45 && !reduced) motion.animated(r.k, p, t, r.d, r.flip && !r.k.noflip);
+        else if (p.ok) blit(r.k.frames ? r.k.frames[(t * (r.k.fps || 6) | 0) % r.k.frames.length] : r.k.frame, p.x, p.y + (r.k.sink || 0) * p.s, r.k.w * p.s, p.clip, r.flip && !r.k.noflip);
         continue;
       }
-      const p = project(r.d, r.x);
+      const p = project(r.d, r.x, sp.kind === 1 ? r.z : sp.kind === 3 || sp.kind === 4 ? flyZ(r.d) : 0);
       if (!p.ok) continue;
       const s = p.s;
       if (sp.kind === 5) {
@@ -371,9 +446,11 @@ export function createRenderer(canvas, assets) {
     }
   }
 
+  const flyZ = (d) => { for (const z of track.zones) if (z.type === 'air' && d >= z.d && d < z.end) return FLY_H - 6; return 0; };
+
   // ---------- partículas ----------
-  function emitP(d, x, h, vd, vx, vh, g, life, size, color) {
-    for (const q of particles) if (q.life <= 0) { q.life = q.max = life; q.d = d; q.x = x; q.h = h; q.vd = vd; q.vx = vx; q.vh = vh; q.g = g; q.size = size; q.color = color; return; }
+  function emitP(d, x, h, vd, vx, vh, g, life, size, color, puff = false) {
+    for (const q of particles) if (q.life <= 0) { q.puff = puff; q.life = q.max = life; q.d = d; q.x = x; q.h = h; q.vd = vd; q.vx = vx; q.vh = vh; q.g = g; q.size = size; q.color = color; return; }
   }
   function burst(d, x, color, count, speed = 60) {
     if (reduced) count >>= 1;
@@ -383,7 +460,12 @@ export function createRenderer(canvas, assets) {
   function kartTrails(race, dt) {
     sparkT += dt; if (sparkT < 1 / 40) return; sparkT = 0;
     for (const k of race.karts) {
-      const z = k.d - cam.camD; if (z < Z_NEAR || z > 700 || k.z > 0 || k.v < 40) continue;
+      const z = k.d - cam.camD; if (z < Z_NEAR || z > 700) continue;
+      if (k.fly) { if (k.flyT > 0.2 && z < 420) for (const sd of [-1, 1]) emitP(k.d - 6, k.x + sd * 22, k.z + 14, k.v * 0.2, 0, 0, 0, 0.5, 1.5, sd < 0 ? '#eab857' : '#e66131'); continue; }
+      if (k.water) { if (z < 420) for (const sd of [-1, 1]) emitP(k.d - 8, k.x + sd * 11, 1, k.v * 0.5, sd * (26 + Math.random() * 30), 18 + Math.random() * 34, 150, 0.42, 2.3, Math.random() < 0.6 ? phase.palette.waterFoam || '#e8fbff' : phase.palette.waterA || '#5fc8e0'); }
+      if (k.z > 0) continue;
+      if (k.v < 40) { if (race.state === 0 && race.countdown < 2 && Math.random() < 0.3) emitP(k.d - 14, k.x + (Math.random() - 0.5) * 12, 3, -30, (Math.random() - 0.5) * 20, 14, 0, 0.55, 5, '#cfd3cc', true); continue; }
+      if (k.driftT > 0 && !k.water && z < 420) { motion.skid(k); if (Math.random() < 0.6) emitP(k.d - 9, k.x - k.driftDir * 6, 2, k.v * 0.45, -k.driftDir * 18, 14, 0, 0.5, 6, '#e6dfd2', true); }
       if (k.driftT > 0) {
         const c = SPARKS[k.driftLevel || 0];
         for (let i = 0; i < 2; i++) emitP(k.d - 6, k.x + (i ? 9 : -9), 1, k.v * 0.72, -k.driftDir * (20 + Math.random() * 40), 25 + Math.random() * 45, 190, 0.28, k.driftLevel ? 2.4 : 1.6, c);
@@ -399,7 +481,9 @@ export function createRenderer(canvas, assets) {
       if (q.h < 0) q.h = 0;
       const p = project(q.d, q.x, q.h);
       if (!p.ok || p.y > p.clip) continue;
-      const sz = Math.max(1, Math.round(q.size * p.s * (0.4 + 0.6 * q.life / q.max)));
+      const age = q.life / q.max;
+      if (q.puff) { motion.puff(p.x, p.y, q.size * p.s * (1.5 - age), q.color, age); continue; }
+      const sz = Math.max(1, Math.round(q.size * p.s * (0.4 + 0.6 * age)));
       ctx.fillStyle = q.color;
       ctx.fillRect(Math.round(p.x - sz / 2), Math.round(p.y - sz / 2), sz, sz);
     }
@@ -407,8 +491,9 @@ export function createRenderer(canvas, assets) {
 
   /** Riscos de velocidade saindo do ponto de fuga. */
   function speedLines(t) {
-    if (reduced || cam.boost < 0.15) return;
-    ctx.fillStyle = `rgba(255,255,255,${Math.min(0.8, 0.55 * cam.boost).toFixed(2)})`;
+    const f = Math.max(cam.boost, cam.slip * 0.6);
+    if (reduced || f < 0.15) return;
+    ctx.fillStyle = `rgba(255,240,225,${Math.min(0.8, 0.55 * f).toFixed(2)})`;
     const cx = W / 2, cy = cam.hy + 10;
     for (let i = 0; i < 22; i++) {
       const a = hash(i * 91) * 6.283, ph = (t * 2.6 + hash(i * 37)) % 1, r = W * (0.42 + ph * 0.75), len = 6 + ph * 22;
@@ -428,10 +513,13 @@ export function createRenderer(canvas, assets) {
     ctx.putImageData(img, ox, oy);
     if (ox || oy) ctx.translate(ox, oy);
     if (dt > 0) kartTrails(race, dt);
+    motion.drawSkids(dt);
+    if (focus) motion.wake(race, focus, t);
     drawSprites(race, focus, t, dt);
     if (focus && focus.magnetT > 0 && focus.magnetOn >= 0) pfx.magnet(focus, race.karts[focus.magnetOn], t);
     drawParticles(dt);
     speedLines(t);
+    motion.screen(dt, t, focus);
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     if (flashT > 0) {
       flashT -= dt;
@@ -442,6 +530,10 @@ export function createRenderer(canvas, assets) {
 
   resize();
   return {
+    /** Abertura da corrida: a câmera desce do alto em `s` segundos. */
+    intro: (s) => { introT = introMax = s; },
+    puffs(d, x, color, count, speed = 50) { if (reduced) count >>= 1; for (let i = 0; i < count; i++) { const a = i / count * 6.283; emitP(d, x, 3, Math.cos(a) * speed + 60, Math.sin(a) * speed, 10 + Math.random() * 16, 0, 0.5 + Math.random() * 0.2, 6, color, true); } },
+    motion,
     setPhase, draw, burst, resize, project, blit, ctx, cam,
     setHud: (h) => { hud = h; },
     shake: (s) => { shake = Math.max(shake, s); },

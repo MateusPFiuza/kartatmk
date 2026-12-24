@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Corrida Atômika: pilotos, pódio, retratos, efeitos dos poderes e ícones de item (assets/chars.png + chars.json).
+"""Corrida Atomika: pilotos, pódio, retratos, efeitos dos poderes e ícones de item (assets/chars.png + chars.json).
 
 Entradas em assets/source/sprites/ (pixel art original, fundo de uma cor só, uma folha por pedido ao Codex):
   <id>-race.png     8 quadros, 4x2: costas, costas virando, derrapagem, manobra / lado, frente 3/4, frente, abaixado no turbo

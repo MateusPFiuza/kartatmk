@@ -9,7 +9,7 @@ import { deriveStats, validateCharacter, enabledCharacters } from '../../src/gam
 
 const data = loadData();
 const DT = 1 / 60;
-function makeRace(phaseIdx = 0, seed = 1) {
+function makeRace(phaseIdx = 1, seed = 1) {
   const phase = data.phases.phases[phaseIdx];
   const track = buildTrack(phase);
   const race = createRace({ phase, track, roster: data.characters.slice(0, 8), playerIndex: 7, physics: phasePhysics(data, phase),
@@ -81,7 +81,7 @@ test('Shield absorbs the next hit', () => {
 });
 
 test('damage keeps 0.45+0.07*RES of the speed (spec default) and stuns', () => {
-  const r = makeRace(1); run(r, 6);   // nebulosa uses the spec resist formulas
+  const r = makeRace(2); run(r, 6);   // nebulosa uses the spec resist formulas
   const k = r.karts[1]; const v = k.v;   // Teresa, RES 5
   hitKart(r, k, null, 'test');
   assert.ok(Math.abs(k.v - v * 0.8) < 1e-6);
@@ -125,7 +125,7 @@ test('Solar Pulse slows every kart ahead by 25% for 2 s', () => {
 });
 
 test('item box gives one item, holds one at a time, respawns after 5 s', () => {
-  const phase = data.phases.phases[0];
+  const phase = data.phases.phases[1];
   const track = buildTrack(phase);
   const r = createRace({ phase, track, roster: data.characters.slice(0, 8), playerIndex: 7, physics: phasePhysics(data, phase),
     cpuSkill: data.phases.cpuSkills.easy, itemsCfg: data.items, rng: createRng(9), startDelay: 0.01 });
@@ -144,7 +144,7 @@ test('item box gives one item, holds one at a time, respawns after 5 s', () => {
 });
 
 test('rubber banding: CPUs behind the player speed up a little, CPUs ahead ease off a little more', () => {
-  for (let ph = 0; ph < 3; ph++) {
+  for (let ph = 0; ph < data.phases.phases.length; ph++) {
     const r = makeRace(ph); run(r, 3);
     const P = r.physics, up = P.rubberBehindMax ?? P.rubberBandMax, down = P.rubberAheadMax ?? P.rubberBandMax;
     assert.ok(up <= 0.08 + 1e-9 && down <= 0.15 + 1e-9, 'light touch only');
@@ -232,7 +232,7 @@ test('drift assist on the easy track softens the drift for the player only', () 
     for (let i = 0; i < 30; i++) { stepRace(r, DT, { steer: 0, useItem: false }); r.eventCount = 0; }
     return -me.x;   // pushed to the outside (left)
   };
-  assert.ok(data.phases.phases[0].physics.playerDriftAssist > 0);
+  assert.ok(data.phases.physics.playerDriftAssist > 0);
   const full = drift(0), helped = drift(0.35);
   assert.ok(full > 0 && helped < full * 0.75, `${helped} vs ${full}`);
 });
@@ -244,13 +244,13 @@ test('Resistance makes a sturdy kart: smaller loss in bumps and off track', () =
   assert.ok(teresa.st.roughTake < francisco.st.roughTake);
   for (const k of r.karts) k.d = -5000;
   // Francisco runs into Teresa from behind: Francisco (the one behind) loses speed
-  teresa.d = 2000; teresa.x = 0; francisco.d = 1995; francisco.x = 3; francisco.v = 200;
+  teresa.d = 2000; teresa.x = 0; francisco.d = 1995; francisco.x = 3; francisco.v = 170;
   stepRace(r, DT, { steer: 0, useItem: false });
-  const lostF = 1 - francisco.v / 200;
+  const lostF = 1 - francisco.v / 170;
   for (const k of r.karts) k.d = -5000;
-  francisco.d = 2600; francisco.x = 0; teresa.d = 2595; teresa.x = 3; teresa.v = 200;
+  francisco.d = 2600; francisco.x = 0; teresa.d = 2595; teresa.x = 3; teresa.v = 170;
   stepRace(r, DT, { steer: 0, useItem: false });
-  const lostT = 1 - teresa.v / 200;
+  const lostT = 1 - teresa.v / 170;
   assert.ok(lostT < lostF, `${lostT} vs ${lostF}`);
   assert.ok(francisco.bumpV !== 0 && teresa.bumpV !== 0);
 });
@@ -277,7 +277,7 @@ test('Black Hole is not wasted on a kart that is still recovering', () => {
 });
 
 test('asteroid hitbox forgives a near miss of a few px', () => {
-  const r = makeRace(2); run(r, 0.1);
+  const r = makeRace(3); run(r, 0.1);
   const me = r.karts[7];
   for (const k of r.karts) if (k !== me) k.d = -5000;
   const hf = r.physics.hazardForgive;
@@ -291,7 +291,7 @@ test('asteroid hitbox forgives a near miss of a few px', () => {
   assert.ok(me.stunT > 0, 'a real hit still counts');
 });
 
-test('championship: player + 7 distinct CPUs, 3 phases, points accumulate', () => {
+test('championship: player + 7 distinct CPUs, 4 phases, points accumulate', () => {
   const champ = createChampionship({ data, playerId: 'emerson-almeida', rng: createRng(5) });
   assert.equal(champ.roster.length, 8);
   assert.equal(new Set(champ.roster.map((c) => c.id)).size, 8);
@@ -305,6 +305,6 @@ test('championship: player + 7 distinct CPUs, 3 phases, points accumulate', () =
     assert.deepEqual(res.map((x) => x.position), [1, 2, 3, 4, 5, 6, 7, 8]);
   }
   const list = standingsList(champ);
-  assert.equal(list.reduce((s, x) => s + x.points, 0), 34 * 3);
+  assert.equal(list.reduce((s, x) => s + x.points, 0), 34 * 4);
   for (let i = 1; i < list.length; i++) assert.ok(list[i - 1].points > list[i].points || (list[i - 1].points === list[i].points && list[i - 1].time <= list[i].time));
 });

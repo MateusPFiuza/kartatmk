@@ -67,9 +67,14 @@ export function aiControl(race, k, dt, S = race.skill) {
     if (dd > 0 && dd < horizon && Math.abs(target - tp.x) < 16) target = avoid(target, tp.x, 18, half, S.hazardSkill);
   }
 
+  if (k.zone && k.zone.type === 'air') for (const r of tr.rings) {
+    const dd = r.d - k.d;
+    if (dd > 0 && dd < 300) { target += (r.x - target) * (0.35 + 0.6 * (S.rampSeek ?? 0.5)); break; }
+  }
   if (target > half - 6) target = half - 6; else if (target < -half + 6) target = -half + 6;
+  ai.tx = target;
   // anticipate centrifugal drift, then steer toward the target
-  const drift = curvAt(tr, k.d + k.v * 0.15) * k.v * k.v * race.physics.centrifugal;
+  const drift = curvAt(tr, k.d + k.v * 0.15) * k.v * k.v * race.physics.centrifugal * (k.fly ? 0 : 1);
   const want = ((target - k.x) * S.steerGain + drift) / k.st.lateral;
   let s = want > 1 ? 1 : want < -1 ? -1 : want;
   if (k.driftDir) s = steerForDrift(k, want * k.st.lateral);

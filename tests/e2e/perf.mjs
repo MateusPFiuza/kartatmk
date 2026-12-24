@@ -13,14 +13,14 @@ const page = await ctx.newPage();
 const errors = [];
 page.on('pageerror', (e) => errors.push(String(e)));
 const cdp = await ctx.newCDPSession(page);
-const results = [];
+const results = [], PHASES = 4;
 try {
   await page.goto(`http://127.0.0.1:${PORT}/?autopilot=1&seed=3&tutorial=0`);
   await page.waitForSelector('#scr-title:not([hidden])');
   await page.click('[data-act=play]');
   await page.click('[data-act=confirm]');
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
-  for (let phase = 1; phase <= 3; phase++) {
+  for (let phase = 1; phase <= PHASES; phase++) {
     await page.waitForSelector('#scr-intro:not([hidden])', { timeout: 120000 });
     await page.click('[data-act=start]');
     await page.waitForTimeout(4000);   // countdown + warm-up

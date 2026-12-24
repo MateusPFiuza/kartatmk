@@ -24,5 +24,5 @@ export function serve(port = 8080) {
 
 if (import.meta.url === `file://${process.argv[1]}`) {
   const port = Number(process.argv[2]) || 8080;
-  serve(port).then(() => console.log(`Corrida Atômika em http://127.0.0.1:${port}/`));
+  serve(port).then(() => console.log(`Corrida Atomika em http://127.0.0.1:${port}/`));
 }
