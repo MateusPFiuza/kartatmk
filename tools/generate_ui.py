@@ -178,7 +178,8 @@ frames['it_blackhole'] = fit(crop(key_magenta(load('buraco'))), 38, BRAND)
 sheet = key_magenta(load('luva-e-celular')); c = sheet.width // 2
 cell = lambda x, y: crop(sheet.crop((x * c, y * c, (x + 1) * c, (y + 1) * c)))
 frames['ic_glove'] = keyline(fit(cell(0, 0), 40, BRAND))
-frames['ic_helmet'] = fit(cell(0, 1), 64, BRAND)
+hm = fit(cell(0, 1), 64, BRAND); hm[(hm[..., :3] == rgb(INK)).all(-1) & (hm[..., 3] > 0), :3] = rgb(SLATE)   # o visor não pode sumir no fundo escuro
+frames['ic_helmet'] = hm
 frames['ic_phone'] = fit(cell(1, 1), 64, BRAND)
 
 # foguete do evento
@@ -261,6 +262,12 @@ frames['ic_mute'] = keyline(poly(20, 16, (SLATE, speaker), (ORANGE, [(12.4, 4), 
 # "pegue": as três faixas descendo até a caixa
 frames['ic_arrow'] = keyline(poly(23, 21, (YELLOW, [(0, 0), (11.5, 5), (23, 0), (23, 4.4), (11.5, 9.4), (0, 4.4)]), (ORANGE, [(2, 6.6), (11.5, 10.9), (21, 6.6), (21, 11), (11.5, 15.3), (2, 11)]), (RED, [(4.5, 13), (11.5, 16.4), (18.5, 13), (11.5, 21)])))
 
+# kart visto de cima (explica o vácuo)
+wheels = [[(0, 5), (4, 5), (4, 11), (0, 11)], [(13, 5), (17, 5), (17, 11), (13, 11)], [(0, 15), (5, 15), (5, 22), (0, 22)], [(12, 15), (17, 15), (17, 22), (12, 22)]]
+body = [(8.5, 0), (12, 9), (12, 20), (14, 23), (3, 23), (5, 20), (5, 9)]
+for n, color in (('ic_kart', CREAM), ('ic_kart_me', YELLOW)):
+    frames[n] = keyline(poly(17, 24, (SLATE, *wheels), (color, body), (INK, [(6.6, 12), (10.4, 12), (10.4, 16), (6.6, 16)])))
+
 
 def star4(d, color, thin=.17):
     c = d / 2; r = d / 2
@@ -284,7 +291,7 @@ def panel(shape, rim, face, t=3, alpha=255):
 
 frames['bt_power'] = panel(LEFT, SLATE, INK, 1, 215)
 frames['bt_power_on'] = panel(LEFT, CREAM, YELLOW, 2)
-frames['bt_item_off'] = panel(RIGHT, SLATE, INK, 1, 150)
+frames['bt_item_off'] = panel(RIGHT, SLATE, INK, 1, 190)
 for i, c in enumerate((CREAM, ORANGE, RED)): frames[f'bt_item{i}'] = panel(RIGHT, c, SLATE)
 
 

@@ -82,7 +82,7 @@
     <section class="screen" id="scr-podium" hidden>
       <h2 id="pod-title"></h2>
       <div class="stack foot" id="pod-actions" hidden>
-        <button class="btn main" data-plate="primary" data-act="ranking" id="btn-pod-ranking"><span class="lb" data-t="Salvar pontos" data-f="L ink"></span></button>
+        <button class="btn main" data-plate="primary" data-act="ranking" id="btn-pod-ranking"><span class="lb" data-t="Ranking" data-f="L ink"></span></button>
         <button class="btn" data-plate="dark" data-act="again"><span class="lb" data-t="Correr de novo" data-f="M white"></span></button>
       </div>
     </section>
@@ -92,11 +92,9 @@
       <h2 class="lb head" data-t="Ranking" data-f="W white"></h2>
       <form id="rank-form" hidden>
         <p id="rank-mine"></p>
-        <div class="row">
           <label class="field" data-plate="input"><span class="sr">Seu nome no ranking (opcional)</span><span id="rank-show" aria-hidden="true"></span>
             <input id="rank-name" maxlength="12" autocomplete="nickname" autocapitalize="characters" enterkeyhint="done" spellcheck="false"></label>
-          <button class="btn main small" data-plate="primary" type="submit"><span class="lb" data-t="Salvar" data-f="M ink"></span></button>
-        </div>
+          <button class="btn main" data-plate="primary" type="submit"><span class="lb" data-t="Salvar" data-f="L ink"></span></button>
       </form>
       <p id="rank-note" role="status"></p>
       <ol class="table" id="rank-table"></ol>

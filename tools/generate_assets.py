@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Corrida Atômika: gerador da pixel art (Pillow + numpy, nada é baixado da internet).
+"""Corrida Atomika: gerador da pixel art (Pillow + numpy, nada é baixado da internet).
 
 Lê src/games/corrida-atomika/data/characters.json e, quando existirem, as fontes em assets/source/:
   photos/<id>.jpg           fotos da line-up (só com autorização; viram retrato 64x64)

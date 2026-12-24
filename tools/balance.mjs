@@ -5,6 +5,7 @@ import { createRng } from '../src/games/corrida-atomika/engine/rng.js';
 import { pickRoster, phasePhysics } from '../src/games/corrida-atomika/engine/championship.js';
 import { buildTrack } from '../src/games/corrida-atomika/engine/track.js';
 import { createRace, stepRace, raceResults, DONE, RUNNING } from '../src/games/corrida-atomika/engine/race.js';
+import { AIM } from '../src/games/corrida-atomika/engine/moves.js';
 import { aiControl, aiUseItem } from '../src/games/corrida-atomika/engine/ai.js';
 
 export function runBalance(data, racesPerPhase = 300, seed = 2026, only = null) {
@@ -34,20 +35,21 @@ export function runBalance(data, racesPerPhase = 300, seed = 2026, only = null) 
 }
 
 // Simulated human players: the player kart is driven by the CPU logic with a weaker or stronger skill profile plus
-// steering noise (a shaky thumb). Used to tune difficulty: Órbita easy to win, Nebulosa medium, Asteroides hard.
+// a slow and shaky thumb, through the same touch steering a person uses. Tunes the difficulty: each phase harder than the last.
 export const PLAYER_PROFILES = {
-  iniciante: { steerGain: 1.6, reaction: 3.5, laneSpread: 0.3, lineSkill: 0, hazardSkill: 0.3, boxSeek: 0.15, itemUse: 0.5, startBoostChance: 0, noise: 0.45, driftSkill: 0.15, trick: 0.1 },
-  medio: { steerGain: 2.5, reaction: 6, laneSpread: 0.3, lineSkill: 0.4, hazardSkill: 0.6, boxSeek: 0.4, itemUse: 0.8, startBoostChance: 0.3, noise: 0.2, driftSkill: 0.5, trick: 0.5 },
-  bom: { steerGain: 3.6, reaction: 11, laneSpread: 0.2, lineSkill: 0.85, hazardSkill: 0.9, boxSeek: 0.8, itemUse: 1, startBoostChance: 0.9, noise: 0.06, driftSkill: 0.9, trick: 0.95 },
+  iniciante: { thumb: 55, steerGain: 1.6, reaction: 3.5, laneSpread: 0.3, lineSkill: 0, hazardSkill: 0.3, boxSeek: 0.15, itemUse: 0.5, startBoostChance: 0, noise: 0.45, driftSkill: 0.15, trick: 0.1 },
+  medio: { thumb: 95, steerGain: 2.5, reaction: 6, laneSpread: 0.3, lineSkill: 0.4, hazardSkill: 0.6, boxSeek: 0.4, itemUse: 0.8, startBoostChance: 0.3, noise: 0.2, driftSkill: 0.5, trick: 0.5 },
+  bom: { thumb: 170, steerGain: 3.6, reaction: 11, laneSpread: 0.2, lineSkill: 0.85, hazardSkill: 0.9, boxSeek: 0.8, itemUse: 1, startBoostChance: 0.9, noise: 0.06, driftSkill: 0.9, trick: 0.95 },
 };
 
-export function runPlayerSim(data, profileName, racesPerPhase = 100, seed = 7) {
+export function runPlayerSim(data, profileName, racesPerPhase = 100, seed = 7, only = null) {
   const prof = PLAYER_PROFILES[profileName];
   const rng = createRng(seed), noiseRng = createRng(seed * 31 + 5);
   const enabled = data.characters.filter((c) => c.enabled !== false);
   const report = [];
-  const inp = { steer: 0, useItem: false, usePower: false, held: true, drift: 0 };
+  const inp = { steer: 0, useItem: false, usePower: false, held: true, aim: true, move: 0 };
   for (const phase of data.phases.phases) {
+    if (only && phase.id !== only) continue;
     let wins = 0, podium = 0, posSum = 0, winTime = 0, playerTime = 0, hits = 0, offTrack = 0, steps = 0;
     for (let r = 0; r < racesPerPhase; r++) {
       const me = enabled[r % enabled.length];
@@ -58,16 +60,18 @@ export function runPlayerSim(data, profileName, racesPerPhase = 100, seed = 7) {
       if (noiseRng.next() < prof.startBoostChance) race.countdown = Math.min(race.countdown, 3);
       let tapped = false, noise = 0;
       while (race.state !== DONE) {
-        inp.steer = 0; inp.useItem = inp.usePower = false; inp.drift = 0;
+        inp.move = 0; inp.held = true; inp.useItem = inp.usePower = false;
         if (race.state !== RUNNING) {
           if (!tapped && race.countdown < 0.2 && noiseRng.next() < prof.startBoostChance) { race.karts[race.playerIndex].startTapped = false; tapStartSafe(race); tapped = true; }
           else if (!tapped && race.countdown < 0.2) tapped = true;
         } else if (!k.finished) {
           aiControl(race, k, 1 / 60, prof);
           noise += (-noise * 1.5 + (noiseRng.next() - 0.5) * 6) / 60;   // Ornstein-Uhlenbeck wobble
-          inp.steer = Math.max(-1, Math.min(1, k.steer + noise * prof.noise));
+          const pull = k.ai.drift && !k.driftDir ? k.ai.drift * 30 : 0;   // quer derrapar: puxa para dentro da curva
+          const want = ((k.ai.tx ?? 0) + pull + noise * prof.noise * 40 - k.aimX) / AIM.GAIN;
+          inp.move = Math.max(-prof.thumb, Math.min(prof.thumb, want * prof.reaction)) / 60;
+          inp.held = !(k.driftDir && !k.ai.drift);
           if (k.item) { k.isPlayer = false; aiUseItem(race, k, 1 / 60, prof); k.isPlayer = true; }
-          inp.drift = k.ai.drift;
           inp.usePower = k.light >= 1 && noiseRng.next() < 0.02;
           if (k.air && !k.tricked && k.vz < 40 && k.vz > 34) inp.useItem = noiseRng.next() < prof.trick;
           steps++; if (k.offTrack) offTrack++;

@@ -36,7 +36,6 @@ h1, h2, p, ul, ol, dl, dd { margin: 0; padding: 0; list-style: none; }
 .btn { flex: 1 1 0; display: flex; align-items: center; justify-content: center; gap: calc(8 * var(--gp)); min-height: max(var(--tap), calc(40 * var(--gp))); width: 100%;
   margin: 0; padding: 0; border: 0; background: none 0 0 / 100% 100% no-repeat; color: inherit; cursor: pointer; position: relative; image-rendering: pixelated; }
 .btn.main { min-height: var(--big); justify-content: flex-start; padding-left: calc(50 * var(--gp)); }
-.btn.small { flex: 0 0 46%; padding-left: calc(42 * var(--gp)); }
 .btn.line { justify-content: space-between; border-top: calc(1 * var(--gp)) solid var(--slate); }
 .screen > .btn, .stack > .btn, .poster > .btn { flex: none; }
 .btn > * { transition: transform 0.09s steps(3); }
@@ -119,8 +118,10 @@ button:focus-visible, .field:focus-within { outline: calc(1 * var(--gp)) solid v
 #rank-empty { margin: auto 0; display: grid; justify-items: start; gap: calc(16 * var(--gp)); }
 
 /* ranking */
-#rank-form { width: 100%; display: flex; flex-direction: column; align-items: flex-start; gap: calc(12 * var(--gp)); }
-.field { flex: 1 1 0; min-width: 0; position: relative; display: grid; align-items: center; justify-items: start; min-height: var(--big); padding-left: calc(24 * var(--gp)); background: none 0 0 / 100% 100% no-repeat; image-rendering: pixelated; }
+#rank-form { width: 100%; display: flex; flex-direction: column; align-items: flex-start; gap: calc(6 * var(--gp)); }
+#rank-form .btn { flex: none; }
+#rank-mine { margin-block: calc(6 * var(--gp)); }
+.field { width: 100%; position: relative; display: grid; align-items: center; justify-items: start; min-height: var(--big); padding-left: calc(24 * var(--gp)); background: none 0 0 / 100% 100% no-repeat; image-rendering: pixelated; }
 .field input { position: absolute; inset: 0; width: 100%; height: 100%; min-height: var(--tap); border: 0; background: none; color: transparent;
   caret-color: transparent; font-size: 18px; padding: 0 12px; outline: none; -webkit-user-select: text; user-select: text; }
 .field input::selection { background: transparent; }
@@ -130,11 +131,11 @@ button:focus-visible, .field:focus-within { outline: calc(1 * var(--gp)) solid v
 #rank-note { min-height: calc(11 * var(--gp)); }
 
 /* ajuda */
-.howto { display: grid; grid-auto-rows: 1fr; width: 100%; flex: 1 1 0; min-height: 0; }
-.howto li { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: calc(12 * var(--gp)); min-height: 0; }
+.howto { display: grid; grid-auto-rows: minmax(0, 1fr); width: 100%; flex: 1 1 0; min-height: 0; }
+.howto li { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: calc(10 * var(--gp)); min-height: 0; overflow: hidden; }
 .howto li + li { border-top: calc(1 * var(--gp)) solid var(--panel); }
-.howto li > canvas { width: calc(108 * var(--gp)); height: calc(84 * var(--gp)); }
-.howto .say { display: grid; gap: calc(9 * var(--gp)); justify-items: start; }
+.howto li > canvas { width: calc(84 * var(--gp)); }
+.howto .say { display: grid; gap: calc(6 * var(--gp)); justify-items: start; }
 
 #rotate { display: none; position: fixed; inset: 0; z-index: 30; background: var(--ink); place-items: center; align-content: center; gap: 24px; }
 #rotate .ic { animation: turn 1.8s ease-in-out infinite; transform: rotate(90deg); }

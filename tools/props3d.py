@@ -1,4 +1,4 @@
-"""Corrida Atômika: objetos em 3D (caixa de item, asteroide, ícones dos itens, planetas e satélite da decoração).
+"""Corrida Atomika: objetos em 3D (caixa de item, asteroide, ícones dos itens, planetas e satélite da decoração).
 
 Usa o mesmo mini renderizador dos pilotos (tools/sprite3d.py) para manter o visual "pré-renderizado". Tudo original.
 """

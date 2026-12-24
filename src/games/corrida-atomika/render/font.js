@@ -68,7 +68,7 @@ export function layoutText(str, size) {
   const Z = SIZES[size], list = [];
   let x = 0, prev = null, w = 0;
   for (const ch of String(str).toUpperCase()) {
-    if (ch === ' ') { x += Z.pitch || Math.round((prev?.w || 0) + Z.cap * 0.36); prev = null; continue; }
+    if (ch === ' ') { x += Z.pitch || (prev?.w || 0) + Math.round(Z.cap * 0.52); prev = null; continue; }
     const g = glyph(size, ch);
     if (!g) continue;
     if (Z.pitch) { list.push({ ch, g, x: x + Math.max(0, (Z.pitch - g.w) >> 1) }); w = x + Z.pitch; x = w; continue; }

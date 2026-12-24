@@ -57,7 +57,7 @@ export function paintStatic(root, atlas) {
   for (const el of root.querySelectorAll('.lb')) { const [size, style] = el.dataset.f.split(' '); label(el, el.dataset.t, { size, style }); }
   for (const el of root.querySelectorAll('.ic')) paintIcon(el, atlas);
   const f = atlas.frames.helmet, st = document.documentElement.style;
-  if (f) { const c = tint(f, '#303c35'); st.setProperty('--helmet', `url(${c.toDataURL()})`); st.setProperty('--helmet-w', c.width); st.setProperty('--helmet-h', c.height); }
+  if (f) { const c = tint(f, '#364139'); st.setProperty('--helmet', `url(${c.toDataURL()})`); st.setProperty('--helmet-w', c.width); st.setProperty('--helmet-h', c.height); }
 }
 
 // ---------- abertura: o foguete passa e deixa as três faixas, que viram ATOMIKA; o 26 se desenha atrás ----------
@@ -259,27 +259,32 @@ export function paintItemFace(canvas, atlas, id, tier = 0) {
   if (id) for (let i = 0; i < lv; i++) put(g, F.star_s, 1 + i * 11, 1);
 }
 
-// ---------- "Ajuda": quatro gestos, o que a mão faz e o que acontece ----------
+// ---------- "Ajuda": um gesto por linha, o que a mão faz e o que acontece ----------
 const HELP = [
-  ['drag', 'Arraste', 'para virar', 'Arraste o dedo para os lados para virar'],
-  ['hold', 'Segure', 'e solte: turbo', 'Segure o dedo na curva e solte para ganhar turbo'],
-  ['tap', 'Toque', 'para usar o item', 'Toque rápido usa o item'],
-  ['swipe', 'Deslize', 'para cima: poder', 'Deslize o dedo para cima para usar o poder, quando a plaqueta encher'],
+  ['drag', 'Arraste', ['o kart segue', 'o seu dedo'], 'Arraste o dedo para os lados: o kart vai para onde o dedo vai'],
+  ['hold', 'Puxe', ['na curva e solte:', 'ganha turbo'], 'Arraste para dentro da curva e solte para ganhar turbo'],
+  ['slip', 'Vácuo', ['cole em alguém', 'e saia para o lado'], 'Fique atrás de alguém para ganhar velocidade e saia para o lado'],
+  ['tap', 'Toque', ['usa o item. Quanto', 'mais atrás, melhor'], 'Toque rápido usa o item. Quanto mais atrás você está, melhor o item'],
+  ['swipe', 'Deslize', ['para cima e use', 'o poder'], 'Deslize o dedo para cima para usar o poder, quando a plaqueta encher'],
 ];
 export function createHelp(list, atlas) {
-  const F = atlas.frames, W = 108, H = 84, cells = [];
-  let t = 0;
-  for (const [kind, verb, what, say] of HELP) {
-    const li = document.createElement('li'), c = canvasOf(W, H), d = document.createElement('div'), p = document.createElement('p'), q = document.createElement('p');
+  const F = atlas.frames, W = 84, cells = [];
+  let t = 0, H = 0;
+  for (const [kind, verb, lines, say] of HELP) {
+    const li = document.createElement('li'), c = canvasOf(W, 80), d = document.createElement('div'), p = document.createElement('p');
     c.setAttribute('aria-hidden', 'true'); d.className = 'say';
-    label(p, verb, { size: 'L', style: 'white', say }); label(q, what, { sizes: ['S'], maxW: view.W - W - 24, style: 'soft', say: '' });
-    d.append(p, q); li.append(c, d); list.append(li); cells.push([kind, c.getContext('2d')]);
+    d.append(label(p, verb, { size: 'K', style: 'white', say }));
+    for (const line of lines) d.append(label(document.createElement('p'), line, { size: 'S', style: 'soft', say: '' }));
+    li.append(c, d); list.append(li); cells.push([kind, c, c.getContext('2d')]);
   }
+  const row = list.firstChild;
   return {
     draw(dt, reduced) {
       t += dt;
-      const u = reduced ? 0.5 : t;
-      for (const [kind, g] of cells) { g.imageSmoothingEnabled = false; g.clearRect(0, 0, W, H); drawGesture(g, F, kind, W / 2, kind === 'swipe' ? 28 : 34, u); }
+      const h = Math.min(88, Math.floor(row.clientHeight * view.H / Math.max(1, document.querySelector('#stage').clientHeight)) - 2);   // linhas baixas cortam o punho da luva
+      if (h !== H && h > 20) { H = h; for (const [, c] of cells) { c.height = H; c.style.height = `calc(${H} * var(--gp))`; } }
+      const u = reduced ? 0.5 : t, mid = H >> 1;
+      for (const [kind, , g] of cells) { g.imageSmoothingEnabled = false; g.clearRect(0, 0, W, H); drawGesture(g, F, kind, W / 2, kind === 'slip' ? mid + 8 : kind === 'swipe' ? mid - 10 : mid - 12, u); }
     },
   };
 }

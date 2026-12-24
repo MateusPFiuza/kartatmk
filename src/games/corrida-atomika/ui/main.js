@@ -44,7 +44,7 @@ let mode = 'menu';            // menu | intro | race | menu-race | podium
 let champ = null, race = null, demo = null, selected = null;
 let paused = false, acc = 0, last = 0, afterFinish = 0, lastItem = undefined, powerMax = 1, tableT = 0;
 let fpsT = 0, fpsN = 0;
-const inp = { steer: 0, useItem: false, usePower: false, held: false };
+const inp = { steer: 0, aim: false, move: 0, useItem: false, usePower: false, held: false };
 const lsGet = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
 const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch { /* private mode */ } };
 
@@ -145,10 +145,11 @@ function selectChar(ch) {
 const tut = { on: false, cur: '', t: 0, rest: 0, steerT: 0, wantTips: false, seen: {} };
 const tipsDone = () => TIPS_PARAM === '0' || (TIPS_PARAM !== '1' && lsGet(K_TIPS) === 'done');
 const TIPS = {
-  steer: ['drag', 'Arraste', 'Arraste o dedo para os lados para virar'],
+  steer: ['drag', 'Arraste', 'O kart vai para onde o dedo vai'],
   item: ['tap', 'Toque!', 'Toque na tela para usar o item'],
-  driftr: ['hold', 'Segure e solte', 'Segure na curva e solte para ganhar turbo'],
-  driftl: ['holdl', 'Segure e solte', 'Segure na curva e solte para ganhar turbo'],
+  driftr: ['hold', 'Puxe e solte', 'Arraste para dentro da curva e solte para ganhar turbo'],
+  driftl: ['holdl', 'Puxe e solte', 'Arraste para dentro da curva e solte para ganhar turbo'],
+  slip: ['slip', 'Vácuo!', 'Fique atrás de alguém para ganhar velocidade e saia para o lado'],
   power: ['swipe', 'Poder!', 'Deslize o dedo para cima para usar o poder'],
 };
 
@@ -204,11 +205,12 @@ function tutUpdate(dt) {
       if (!seen.steer) tutPick('steer');
       else if (me.item && !seen.item) { if (race.playerAutoItem) tutDone('item'); else tutPick('item'); }
       else if (me.light >= 1 && !seen.power) tutPick('power');
+      else if (!seen.slip && me.slip > 0.5) tutPick('slip');
       else if (!seen.box && !me.item && nextBox(me)) tutPick('box');
       else if (!seen.drift && Math.abs(bend) > CURVE && me.z <= 0) tutPick(bend > 0 ? 'driftr' : 'driftl');
       break;
     case 'steer':
-      if (Math.abs(inp.steer) > 0.3) tut.steerT += dt;
+      if (Math.abs(inp.aim ? me.steer : inp.steer) > 0.3) tut.steerT += dt;
       if ((tut.steerT > 0.8 && tut.t > 1.6) || tut.t > 6) tutDone('steer');
       break;
     case 'box': {
@@ -219,6 +221,7 @@ function tutUpdate(dt) {
       break;
     }
     case 'item': if (!me.item || tut.t > 7) tutDone('item'); break;
+    case 'slip': if (tut.t > 2.4) tutDone('slip'); break;
     case 'power': if (me.light < 1 || tut.t > 6) tutDone('power'); break;
     default: if (tut.drifted || tut.t > 4.5 || (tut.t > 2 && Math.abs(bend) < CURVE / 2)) tutDone('drift');
   }
@@ -262,7 +265,8 @@ function beginRace() {
   renderer.setPhase(race.phase, race.track);
   hud.reset(race); fx.reset();
   power.reset(race.karts[race.playerIndex].char);
-  acc = 0; afterFinish = 0; lastItem = null; powerMax = 1; paused = false;
+  renderer.intro(2.3);
+  acc = 0; afterFinish = 0; slowT = stopT = 0; lastItem = null; powerMax = 1; paused = false;
   setItemButton(null);
   tutStart();
   mode = 'race';
@@ -336,7 +340,6 @@ function showPodium() {
   audio.stopMusic();
   audio.sfx('victory');
   show('podium');
-  label($('#btn-pod-ranking > .lb'), 'Salvar pontos', { size: 'L', style: 'ink' });
   pendingEntry = { name: lsGet(K_NAME) || '', charId: champ.playerId, points: me.points, time: me.time, date: new Date().toISOString() };
 }
 let pendingEntry = null, savedEntry = null;
@@ -398,12 +401,14 @@ function syncPower(me) {
   }
 }
 
-let slowT = 0;
+let slowT = 0, stopT = 0;
 function handleEvents(r) {
   fx.handle(r);                                                                  // sound, particles, camera (race-fx.js)
   for (let i = 0; i < r.eventCount; i++) {
     const e = r.events[i];
     if (e.type === 'power' && e.k === r.playerIndex && !reducedMotion.matches) slowT = 0.5;   // o tempo segura para a entrada em cena
+    if (e.type === 'hit' && e.k === r.playerIndex && !reducedMotion.matches) stopT = 0.09;       // a batida trava a imagem por um instante
+    if (e.type === 'finish' && e.k === r.playerIndex && !reducedMotion.matches) slowT = 0.9;
     if (e.type === 'driftboost' && e.k === r.playerIndex) tut.drifted = true;
     hud.event(e, r);                                                             // letreiros do HUD
   }
@@ -423,14 +428,15 @@ function frame(now) {
   if (mode === 'race' && race) {
     if (!paused) {
       if (slowT > 0) slowT -= realDt;
-      acc += realDt * (slowT > 0 && TIME_SCALE === 1 ? 0.3 : 1) * (globalThis.__corridaFastForward ? 10 : TIME_SCALE);   // fast-forward hook: tests only
+      if (stopT > 0) stopT -= realDt;
+      acc += realDt * (TIME_SCALE > 1 ? 1 : stopT > 0 ? 0.04 : slowT > 0 ? 0.3 : 1) * (globalThis.__corridaFastForward ? 10 : TIME_SCALE);   // fast-forward hook: tests only
       const me = race.karts[race.playerIndex];
       if (me.finished && race.state !== DONE) { afterFinish += realDt; if (afterFinish > 2.5) acc += realDt * 6; }
       let steps = 0;
       while (acc >= DT && steps < 60) {
         input.read(inp); inp.drift = null;
         if (AUTOPILOT && race.state === RUNNING && !me.finished) {
-          aiControl(race, me, DT); inp.steer = me.steer; inp.drift = me.ai.drift;
+          aiControl(race, me, DT); inp.aim = false; inp.steer = me.steer; inp.drift = me.ai.drift;
           if (me.air && !me.tricked && me.vz < 40) inp.useItem = true;
           if (me.light >= 1 && race.rng.next() < 0.01) inp.usePower = true;
           if (me.item && tut.cur !== 'item') { me.isPlayer = false; aiUseItem(race, me, DT); me.isPlayer = true; }
@@ -561,7 +567,6 @@ async function boot() {
     saveLocal(entry);
     savedEntry = entry;
     pendingEntry = null;
-    label($('#btn-pod-ranking > .lb'), 'Ranking', { size: 'L', style: 'ink' });
     $('#rank-form').hidden = true;
     let note = ['Salvo!', 'mint', 'Salvo no ranking deste aparelho'];
     if (remoteEnabled()) {

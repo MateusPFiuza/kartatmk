@@ -37,21 +37,21 @@ export function createPodium(canvas, atlas) {
 
   function draw(dt) {
     t += dt;
-    const { W, H } = view, w = Math.floor((W - 24 - GAP * 2) / 3), base = H - 176, end = STEPS[2].delay + RISE, party = t > end;
+    const { W, H } = view, w = Math.floor((W - 24 - GAP * 2) / 3), base = H - 176, tall = Math.max(1, Math.min(1.5, H / 440)), end = STEPS[2].delay + RISE, party = t > end;
     if (canvas.width !== W || canvas.height !== H) { canvas.width = W; canvas.height = H; }
     ctx.imageSmoothingEnabled = false;
     ctx.fillStyle = C.ink; ctx.fillRect(0, 0, W, H);
     // faixas subindo atrás do campeão
     if (party) {
-      const x0 = 12 + w + GAP, bar = Math.floor((w - 8) / 3), y1 = base - STEPS[2].h, up = Math.min(1, (t - end) / 0.35);
+      const x0 = 12 + w + GAP, bar = Math.floor((w - 8) / 3), y1 = base - Math.round(STEPS[2].h * tall) - 4, up = Math.min(1, (t - end) / 0.35);
       for (let i = 0; i < 3; i++) {
-        const y0 = Math.max(0, Math.round(y1 - (y1 + 60) * up + (2 - i) * 18));
+        const y0 = Math.round(y1 + (96 + (2 - i) * 14 - y1) * up);
         ctx.fillStyle = STRIPES[i];
-        for (let x = 0; x < bar; x++) ctx.fillRect(x0 + i * (bar + 4) + x, y0 ? y0 + (bar - x) : 0, 1, y1 - y0);
+        for (let x = 0; x < bar; x++) ctx.fillRect(x0 + i * (bar + 4) + x, y0 + (bar - x), 1, y1 - y0 - (bar - x));
       }
     }
     for (const s of STEPS) {
-      const e = top[s.place - 1], x = 12 + s.col * (w + GAP), cx = x + w / 2, y = base - s.h, k = Math.max(0, Math.min(1, (t - s.delay) / RISE));
+      const e = top[s.place - 1], x = 12 + s.col * (w + GAP), cx = x + w / 2, sh = Math.round(s.h * tall), y = base - sh, k = Math.max(0, Math.min(1, (t - s.delay) / RISE));
       if (e && k > 0) {
         const rise = 1 - (1 - k) ** 3, frame = party ? CHEER[(Math.floor(t * 6) + s.place * 3) & 7] : 0;
         ctx.save(); ctx.beginPath(); ctx.rect(0, 0, W, y + 1); ctx.clip();   // sobe por trás do painel
@@ -59,10 +59,10 @@ export function createPodium(canvas, atlas) {
         ctx.restore();
       }
       ctx.fillStyle = s.color;
-      for (let i = 0; i < w; i++) ctx.fillRect(x + i, y, 1, s.h + Math.round(s.l + (s.r - s.l) * i / w));
+      for (let i = 0; i < w; i++) ctx.fillRect(x + i, y, 1, sh + Math.round(s.l + (s.r - s.l) * i / w));
       const n = text(String(s.place), { size: s.place === 1 ? 'X' : 'W', style: s.ink });
-      ctx.drawImage(n, Math.round(cx - n.width / 2), y + Math.round((s.h - n.cap) / 2) - n.top);
-      if (e && k >= 1) { ctx.drawImage(e.name, x, base + 18 - e.name.top); ctx.drawImage(e.pts, x, base + 22 + e.name.height - e.pts.top); }
+      ctx.drawImage(n, Math.round(cx - n.width / 2), y + Math.round((sh - n.cap) / 2) - n.top);
+      if (e && k >= 1) { ctx.drawImage(e.name, x, base + 18 - (e.name.top || 0)); ctx.drawImage(e.pts, x, base + 22 + e.name.height - e.pts.top); }
     }
     // papel picado: pedaços das faixas
     if (party) {

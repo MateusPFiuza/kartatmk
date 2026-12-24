@@ -179,7 +179,7 @@ export function createHud(ctx, atlas) {
         if (u < 0.86) stamp(digits[3 - n], W / 2, sky + 20, pop(u));
       }
     } else if (race.state === RUNNING && race.t < 0.7) stamp(go, W / 2, sky + 20, pop(race.t));
-    else if (word.img) {
+    else if (word.img && cut.t >= CUT) {
       pushed(word.img, sky, word.t, word.life);
       word.t += dt;
       if (word.t >= word.life) { word.img = null; word.cool = 3; }
@@ -243,8 +243,18 @@ export function drawGesture(g, frames, kind, x, y, t) {
     const u = t % 1.3, q = Math.min(1, u / 0.4), top = Math.round(y + 26 - 46 * q * (2 - q)), h = Math.round(46 * q * (1 - Math.max(0, (u - 0.6) / 0.5)));
     hy = top;
     if (h > 3) for (let i = 0; i < 3; i++) { g.fillStyle = C.ink; g.fillRect(Math.round(x) - 9 + i * 6, top + 6, 7, h + 2); g.fillStyle = STRIPES[i]; g.fillRect(Math.round(x) - 8 + i * 6, top + 6, 5, h); }
-  } else if (kind === 'wait') hy = y + 9;
+  } else if (kind === 'slip') { slipstream(g, frames, x, y, t % 2.6); return; } else if (kind === 'wait') hy = y + 9;
   g.drawImage(hand.img, hand.x, hand.y, hand.w, hand.h, Math.round(hx) - 14, Math.round(hy) - 2, hand.w, hand.h);
+}
+/** Vácuo, visto de cima: o kart de trás entra nas faixas de ar do da frente, encosta e sai para o lado mais rápido. */
+function slipstream(g, frames, x, y, t) {
+  const a = frames.ic_kart, b = frames.ic_kart_me;
+  if (!a || !b) return;
+  x = Math.round(x); y = Math.round(y) - 26;
+  const near = Math.min(1, t / 1.1), out = Math.max(0, Math.min(1, (t - 1.5) / 0.5)), my = Math.round(y + 50 - near * 14 - out * out * 52), mx = Math.round(x + Math.sin(Math.min(1, out * 1.6) * Math.PI / 2) * 24);
+  const len = Math.round((out > 0 ? 1 - out : 1) * (my - y - 16));
+  for (let i = 0; i < 3 && len > 2; i++) { g.fillStyle = C.ink; g.fillRect(x - 9 + i * 6, y + 13, 7, len + 1); g.fillStyle = STRIPES[i]; g.fillRect(x - 8 + i * 6, y + 13, 5, len); g.fillStyle = C.cream; g.fillRect(x - 8 + i * 6, y + 13 + ((t * 60 + i * 7 | 0) % Math.max(3, len - 3)), 5, 3); }
+  for (const [f, fx, fy] of [[a, x, y], [b, mx, my]]) g.drawImage(f.img, f.x, f.y, f.w, f.h, fx - (f.w >> 1), fy - (f.h >> 1), f.w, f.h);
 }
 /** Três faixas atrás do dedo, na direção contrária ao movimento. */
 function trail(g, x, y, dir, len) {

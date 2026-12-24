@@ -1,4 +1,4 @@
-"""Corrida Atômika: modelos 3D (primitivas SDF) do kart e dos 9 pilotos, para tools/sprite3d.py.
+"""Corrida Atomika: modelos 3D (primitivas SDF) do kart e dos 9 pilotos, para tools/sprite3d.py.
 
 Unidades: 1 unidade ~ 1 pixel na escala da corrida. Eixos: x direita, y para cima, z para trás (o kart anda para -z).
 Os 4 santos têm roupas próprias (hábito, sári, batina, hábito franciscano). A line-up usa capacete com as cores do kart.
