@@ -70,6 +70,7 @@ test('no ar o kart passa por cima do asteroide', () => {
 
 test('vácuo: atrás de um kart ganha velocidade na hora; sair para o lado dá o estilingue', () => {
   const { r, me, go, seen } = setup();
+  r.t = 10;
   const o = r.karts[0], top = me.st.maxSpeed;
   const tail = (secs, dx = 0) => { for (let i = 0; i < secs * 60; i++) { o.d = me.d + 80; o.x = me.x + dx; o.v = 200; go(1 / 60); } };
   me.d = 1300; me.v = top; tail(0.6);
@@ -77,8 +78,9 @@ test('vácuo: atrás de um kart ganha velocidade na hora; sair para o lado dá o
   tail(0.6); assert.equal(me.slipT, 1);
   tail(0.05, 30); assert.ok(seen.includes('slip')); assert.ok(me.boostT > 0.5);
 });
-test('vácuo: longe demais ou do lado não vale', () => {
+test('vácuo: longe demais, do lado ou logo na largada não vale', () => {
   const { r, me, go } = setup(); const o = r.karts[0];
+  for (let i = 0; i < 30; i++) { o.d = me.d + 80; o.x = me.x; o.v = 200; go(1 / 60); } assert.equal(me.slip, 0); r.t = 10;
   for (let i = 0; i < 60; i++) { o.d = me.d + 80; o.x = me.x + 26; o.v = 200; go(1 / 60); } assert.equal(me.slip, 0);
   for (let i = 0; i < 60; i++) { o.d = me.d + 260; o.x = me.x; o.v = 200; go(1 / 60); } assert.equal(me.slip, 0);
 });

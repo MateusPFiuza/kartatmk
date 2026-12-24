@@ -11,8 +11,9 @@ const GRAVITY = 270, AIR_Z = 9;
 // vácuo: atrás de alguém o kart ganha velocidade na hora; com o vácuo cheio, sair para o lado (ou encostar) solta um estilingue
 const SLIP_NEAR = 14, SLIP_FAR = 200, SLIP_SIDE = 17, SLIP_SECONDS = 0.9;
 export const SLIP_SPEED = 0.13;
+const SLIP_AFTER = 5;   // na largada, todos juntos, o vácuo não conta
 // direção no toque: o kart vai para onde o dedo vai e para quando ele para
-export const AIM = Object.freeze({ GAIN: 1.35, STIFF: 11, SPEED: 1.6, DRIFT_PUSH: 13, DRIFT_CURVE: 2.6e-4 });
+export const AIM = Object.freeze({ GAIN: 1.35, STIFF: 11, SPEED: 1.6, DRIFT_PUSH: 12, DRIFT_CURVE: 2.6e-4 });
 export const LIGHT_GAIN = Object.freeze({ light: 0.05, drift: 0.035, trick: 0.07, slip: 0.05, nearmiss: 0.08, hit: -0.1 });
 
 export const inAir = (k) => k.z > AIR_Z && !k.fly;   // no voo com asas todos estão na mesma altura: batidas e itens valem
@@ -44,11 +45,12 @@ export function steerByAim(race, k, move, dt) {
 }
 /** Derrapagem no toque: começa ao arrastar para dentro de uma curva e nunca puxa o kart. Solta ao tirar o dedo ou no fim da curva. */
 export function driftByAim(race, k, move, touching, dt) {
-  const c = curvAt(race.track, k.d + 30), sign = Math.abs(c) > AIM.DRIFT_CURVE ? (c > 0 ? 1 : -1) : 0;
-  k.pushX = Math.max(-40, Math.min(40, k.pushX * Math.max(0, 1 - 2.2 * dt) + move));
+  const c1 = curvAt(race.track, k.d + 20), c2 = curvAt(race.track, k.d + 110), c = k.driftDir || Math.abs(c1) > AIM.DRIFT_CURVE ? c1 : c2;   // puxar um pouco antes da curva também vale
+  const sign = Math.abs(c) > AIM.DRIFT_CURVE ? (c > 0 ? 1 : -1) : 0;
+  k.pushX = Math.max(-40, Math.min(40, k.pushX * Math.max(0, 1 - 1.3 * dt) + move));
   if (k.driftDir) {
     k.straightT = sign === k.driftDir ? 0 : k.straightT + dt;
-    const out = !touching || k.pushX * k.driftDir < -16 || k.straightT > 0.25;
+    const out = !touching || k.pushX * k.driftDir < -16 || k.straightT > 0.55;
     updateDrift(race, k, dt, k.steer, !out, out ? 0 : k.driftDir);
     if (!k.driftDir) k.pushX = 0;
     return;
@@ -151,7 +153,7 @@ export function doTrick(race, k) {
 export function updateSlip(race, k, dt) {
   if (k.slipCd > 0) k.slipCd -= dt;
   let lead = -1, near = SLIP_FAR, side = false;
-  if (k.stunT <= 0 && !k.finished && !inAir(k) && !(k.slipCd > 0)) {
+  if (k.stunT <= 0 && !k.finished && !inAir(k) && !(k.slipCd > 0) && race.t > SLIP_AFTER) {
     for (const o of race.karts) {
       const dd = o.d - k.d; if (o === k || dd < 0 || dd > near || o.v < 60 || o.finished) continue;
       const dx = Math.abs(o.x - k.x);
