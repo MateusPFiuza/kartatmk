@@ -5,7 +5,8 @@ jogado com um dedo. Site estático: o app do evento só abre o link.
 
 - 9 pilotos (4 santos e 5 da line-up), cada um com 14 pontos em 4 atributos.
 - 3 fases: Órbita (fácil), Nebulosa (média) e Cinturão de Asteroides (difícil). 8 karts por corrida.
-- 5 power-ups: Turbo Foguete, Escudo de Luz, Cometa, Mini Buraco Negro e Pulso Solar.
+- 8 itens: Turbo Foguete, Escudo de Luz, Cometa, Mini Buraco Negro, Pulso Solar, Trio de Cometas, Ímã de Plasma e Núcleo Atômico.
+- 9 poderes, um por piloto, cada um com regra e efeito visual próprios, e um combo que premia manobras em sequência.
 - Pontos por posição somam na classificação geral e definem o pódio final.
 - Tudo original: arte gerada por script (com retratos e fundos pintados pelo Codex a partir de descrições originais),
   música e efeitos sintetizados com Web Audio. Nenhum asset de terceiros.
@@ -32,6 +33,20 @@ Tudo com um dedo; o kart acelera sozinho:
 Ficar atrás de outro kart (vácuo) também dá turbo. As luzes da pista, a derrapagem e passar raspando num asteroide enchem o
 medidor.
 
+**Combo**: derrapagem, manobra, vácuo, raspão e acertar alguém com um cometa somam se vierem em até 4 s uma da outra. Em 3, 5, 7 e 9 sai um turbo.
+
+| Piloto | Poder | O que faz |
+| --- | --- | --- |
+| Santa Faustina | Raios da Misericórdia | escudo e dois raios que desfazem os perigos e abrem caminho |
+| Madre Teresa | Mãos que Servem | puxa luzes e caixas próximas, ganha um turbo |
+| São João Paulo II | Não Tenhais Medo | o kart cresce, fica invencível e quebra asteroides |
+| São Francisco | Irmão Vento | voa com as pombas por cima de tudo |
+| Thayná | Onda Rosa | três anéis de energia que freiam quem alcançam |
+| Guilherme | Foguete Rubro | velocidade máxima e rastro de fogo |
+| Charles | Vento Laranja | três redemoinhos para a frente |
+| Emerson | Força Violeta | três átomos em órbita protegem e derrubam |
+| João Cláudio | Maré Verde | uma onda empurra todos para os lados |
+
 ## Publicar
 
 É um site estático (sem build): publique a pasta inteira (por exemplo GitHub Pages ou Firebase Hosting) e cadastre o link
@@ -42,13 +57,13 @@ no admin do app do evento. Não há chaves nem segredos no repositório.
 ```
 index.html                         página única
 src/games/corrida-atomika/
-  engine/    lógica pura, sem DOM: pista, física, IA, itens, pontos, campeonato (testável no Node); moves.js tem derrapagem, salto, vácuo e poderes
-  render/    Canvas 2D em tela cheia (view.js): câmera baixa atrás do kart, relevo, cenário, HUD, pódio, letreiro
+  engine/    lógica pura, sem DOM: pista, física, IA, itens, pontos, campeonato (testável no Node); moves.js tem derrapagem, salto e vácuo; powers.js tem os poderes, os itens especiais e o combo
+  render/    Canvas 2D em tela cheia (view.js): câmera baixa atrás do kart, relevo, cenário, HUD, pódio, letreiro; power-fx.js desenha os poderes
   audio/     chiptune e efeitos com Web Audio (só depois do primeiro toque)
   ui/        telas, controle por toque e teclado, ranking, carregamento de dados e assets
   data/      characters.json, phases.json, items.json, points.json (editáveis)
   assets/    manifest.json lista os atlas (nome repetido: vale o último); bg-<fase>.png (gerados)
-tools/       generate_assets.py, generate_world.py (cenários), generate_ui.py (letreiro e botões), balance.mjs (equilíbrio), serve.mjs (servidor local)
+tools/       generate_assets.py, generate_world.py (cenários), generate_sprites.py (pilotos, efeitos e ícones), generate_ui.py (letreiro e botões), balance.mjs (equilíbrio), serve.mjs (servidor local)
 tests/       unit/ (node --test), e2e/ (Playwright: fluxo e desempenho)
 supabase/    migração proposta para o ranking online (não aplicada)
 ```
@@ -58,21 +73,16 @@ supabase/    migração proposta para o ranking online (não aplicada)
 1. Em `src/games/corrida-atomika/data/characters.json`, adicione um objeto com `id` (minúsculas e hífens), `name`,
    `shortName`, `initials`, `kind` (`saint` ou `lineup`), `enabled`, `kartColor`, `accentColor` e `stats`.
 2. Os 4 stats vão de 1 a 5 e **somam 14** (o teste unitário confere).
-3. Rode `npm run assets` para gerar os sprites. Para um santo novo: coloque o retrato pintado em
-   `assets/source/portraits/<id>.png` (fundo magenta) e descreva a roupa dele em `head_parts()` de `tools/pilots3d.py`
-   e, para os sprites grandes, o kart e a cabeça dele em `tools/chars3d.py`
-   (depois rode `python3 tools/generate_chars.py`).
+3. Coloque três folhas em `assets/source/sprites/`: `<id>-race.png` (8 quadros), `<id>-podium.png` (4 poses) e
+   `<id>-portrait.png`, com fundo magenta ou verde puro, no mesmo arranjo das que já estão lá. Rode
+   `python3 tools/generate_sprites.py` (uns 10 s).
 4. Para tirar alguém do jogo sem apagar, use `"enabled": false`. O jogo precisa de pelo menos 8 pilotos ativos.
 5. Rode `npm test` (inclui o teste de equilíbrio).
 
-## Como trocar a foto de alguém da line-up
+## Pessoas reais
 
-1. Coloque a foto em `assets/source/photos/<id>.jpg` (exemplo: `thayna-azevedo.jpg`), com rosto de frente no alto da foto.
-2. Rode `npm run assets` (Python 3 com Pillow e numpy). O script recorta, reduz por vizinho mais próximo, limita a 16 cores dentro
-   da paleta global e aplica o contorno de 1 px. O resultado vai para o atlas.
-3. Sem foto, o personagem aparece com um capacete com as iniciais. Se o atlas faltar, o jogo mostra as iniciais.
-
-As fotos só devem entrar com autorização da pessoa. Só o retrato de 64x64 é publicado.
+Os 5 da line-up foram desenhados em pixel art a partir de fotos enviadas pela organização. As fotos **não** entram no repositório,
+que é público no site: só o desenho entra. Use a imagem de alguém apenas com autorização. Para tirar uma pessoa do jogo, `"enabled": false`.
 
 ## Arte
 
@@ -86,16 +96,19 @@ nenhum personagem, kart, item, pista ou HUD de jogo existente.
   e o limite de 16 cores por sprite (o gerador falha se passar disso).
 - **Modelos** (`tools/pilots3d.py`): o kart e as roupas dos 4 santos (Santa Faustina: hábito preto, véu preto e touca
   branca; Santa Teresa: sári branco com 3 faixas azuis; São João Paulo II: batina branca, murça e solidéu; São Francisco:
-  hábito marrom com cordão, tonsura e barba). A line-up usa capacete com as cores do kart. Objetos em `tools/props3d.py`.
+  hábito marrom com cordão, tonsura e barba). Objetos em `tools/props3d.py`.
 - **Quadros**: corrida 30x32 (`c`, `l`, `r`, `spin0` a `spin3`), pódio 48x64 (4 poses de comemoração), caixa de item e
   asteroide com 4 quadros girando, buraco negro com 4 quadros, cometa e chamas do turbo com 2.
-- **Personagens grandes** (`python3 tools/generate_chars.py`, uns 3 minutos): gera `assets/chars.png`, que substitui no jogo
-  os karts, o pódio e os retratos do atlas antigo. Cada piloto tem carroceria e acessórios próprios em `tools/chars3d.py`
-  (`kart_*` e `head_*`/`helmet_*`), desenhados por `tools/splat3d.py` (sombra, oclusão, brilho e 6 tons por material).
-  Quadros: corrida 104x104 com o kart de 80 px, o tamanho dele na tela (`c`, `l1`, `l2`, `r1`, `r2`, `air`, `spin0` a `spin7`), pódio 72x96, retrato 96x96 (de
-  `assets/source/portraits-v2/`) e balões `emote_*` 20x20.
+- **Pilotos, efeitos e ícones** (`python3 tools/generate_sprites.py`): lê as folhas de `assets/source/sprites/`, tira o fundo,
+  reduz cada desenho à grade de pixels do jogo sem borrar, limita as cores, aplica o contorno de 1 px e monta `assets/chars.png`, que
+  substitui o atlas antigo. O lado direito é o espelho do esquerdo. Quadros: corrida 124x116 com o kart de 80 px, o tamanho dele na
+  tela (`c`, `l1`, `lm`, `l2`, `r1`, `rm`, `r2`, `air`, `b` do turbo, `spin0` a `spin7`), pódio 92x118, retrato 112x112, `fx_*`, `item_*` e `emote_*`.
+- **Identidade do evento**: três faixas de velocidade (amarelo `#EAB851`, laranja `#E86030`, vermelho `#C8202E`), creme `#FFF0E1`
+  e verde quase preto `#1A211D`, mais o peixe, tirados da página pública do app do Geração Atomika. Aparecem no letreiro, nos menus,
+  no cartaz da fase, na entrada do poder, no pódio e no cenário (`assets/source/world/evento.png`: placa, arquibancada, caixas de som,
+  bandeira, palco e pneus). A logo oficial não foi copiada para o repositório.
 - **Fontes pintadas** em `assets/source/` (geradas com o Codex a partir de descrições originais, uma imagem por pedido):
-  `portraits/<id>.png` (retratos dos santos, fundo magenta), `backgrounds/bg-podio.png` e `world/` (panorama e objetos de
+  `sprites/` (pilotos, efeitos e ícones), `portraits/<id>.png` (retratos do atlas antigo), `backgrounds/bg-podio.png` e `world/` (panorama e objetos de
   cada fase, objetos da pista).
   O gerador recorta, reduz por BOX, limita as cores sem pontilhado, aplica o contorno e faz os fundos emendarem na
   horizontal. Se uma fonte faltar, entra o desenho procedural.
@@ -107,8 +120,8 @@ nenhum personagem, kart, item, pista ou HUD de jogo existente.
 - **Stats**: `characters.json`. Efeito: `valor = a + b × stat`, com os coeficientes em `phases.json > physics.formulas`
   (e `phases[].physics.formulas` para mudar só numa fase). Padrão da especificação: velocidade 0,94 + 0,02, aceleração
   0,8 + 0,1, controle 0,85 + 0,07, velocidade mantida ao bater 0,45 + 0,07, atordoamento 1,2 − 0,12 s.
-- **Poderes**: `characters.json > power` (nome, cores e `effect`: shield, item, force, wind, wave ou rocket). A duração de cada
-  efeito fica em `engine/moves.js` (`POWER_SECONDS`).
+- **Poderes**: `characters.json > power` (nome, cores e `effect`: rays, serve, giant, flight, wave, rocket, tornado, orbit ou tide).
+  A duração fica em `engine/powers.js` (`POWER_SECONDS`) e é o que calibra o equilíbrio.
 - **Pontos**: `points.json > byPosition` (1º ao 8º). Desempate pelo menor tempo total.
 - **Itens**: `items.json`. `brackets` define os pesos por faixa de posição; `items` define duração, força e alcance.
   O Pulso Solar nunca sai antes de `minPosition` (6º).

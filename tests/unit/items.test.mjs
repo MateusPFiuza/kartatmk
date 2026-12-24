@@ -23,7 +23,8 @@ test('Solar Pulse never rolls ahead of 6th place, and is rare behind', () => {
 test('leaders lean to Shield and Black Hole; the back of the pack to Turbo, Comet and Pulse', () => {
   const lead = itemProbabilities(1, items), back = itemProbabilities(8, items);
   assert.ok(lead.shield + lead.blackhole > 0.6);
-  assert.ok(back.turbo + back.comet + back.pulse > 0.8);
+  assert.ok(back.turbo + back.comet + back.pulse + back.triple + back.magnet + back.nova > 0.8);
+  assert.equal(lead.nova, 0); assert.ok(back.nova > 0);
   assert.ok(back.turbo > lead.turbo && back.comet > lead.comet);
 });
 

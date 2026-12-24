@@ -90,16 +90,16 @@ export function createHero(canvas, atlas) {
       const gy = H - 44;
       for (let y = 0; y < 44; y += 4) {
         const z = 1 + (44 - y) / 26, s = 40 / z;
-        for (let x = -1, q = Math.floor((-cx) / s) - 1; x < W; q++) { const x0 = cx + q * s; if (x0 > W) break; g.fillStyle = ((q + (y / (8 / z * 1.4 + 6) | 0)) & 1) ? '#fff6e0' : '#2b1a52'; g.fillRect(Math.round(x0), gy + y, Math.ceil(s), 4); x = x0 + s; }
+        for (let x = -1, q = Math.floor((-cx) / s) - 1; x < W; q++) { const x0 = cx + q * s; if (x0 > W) break; g.fillStyle = ((q + (y / (8 / z * 1.4 + 6) | 0)) & 1) ? '#fff0e1' : '#1f2823'; g.fillRect(Math.round(x0), gy + y, Math.ceil(s), 4); x = x0 + s; }
       }
-      g.fillStyle = 'rgba(28,11,51,0.35)'; g.fillRect(0, gy, W, 4);
+      g.fillStyle = 'rgba(20,26,23,0.35)'; g.fillRect(0, gy, W, 4);
       const jump = reduced || since > 0.35 ? 0 : Math.sin(since / 0.35 * Math.PI) * 14;
       const p = F[`portrait_${ch.id}`];
       if (p) {
         // moldura do retrato, na maior ampliação que couber (de meio em meio)
         const room = Math.min(H - 40, W - 200), k = Math.max(1, Math.floor(room / p.h)), s = p.w * k;
         const x = Math.round(cx - s / 2 - W * 0.03), y = Math.round((H - s) / 2 - 4 - jump);
-        g.fillStyle = '#1c0b33'; g.fillRect(x - 12, y - 8, s + 24, s + 24); g.fillRect(x - 8, y - 12, s + 16, s + 32);
+        g.fillStyle = '#141a17'; g.fillRect(x - 12, y - 8, s + 24, s + 24); g.fillRect(x - 8, y - 12, s + 16, s + 32);
         g.fillStyle = '#ffffff'; g.fillRect(x - 8, y - 8, s + 16, s + 16);
         g.fillStyle = cols[0] || shade(ch.kartColor, 1.35); g.fillRect(x - 4, y - 4, s + 8, s + 8);
         g.drawImage(p.img, p.x, p.y, p.w, p.h, x, y, s, s);
@@ -107,7 +107,7 @@ export function createHero(canvas, atlas) {
       const n = F[`kart_${ch.id}_spin7`] ? 8 : 4, a = Math.floor(t * (n === 8 ? 7 : 4)) % n, kf = F[`kart_${ch.id}_spin${reduced ? 0 : a}`] || F[`kart_${ch.id}_c`];
       if (kf) {
         const kp = kf.kartPx || 28, k = Math.max(1, Math.round(Math.min(W * 0.36, H * 0.55) / kp)), s = kf.w * k, x = Math.round(W * 0.80 - s / 2), y = Math.round(H - 12 - kf.h * k + jump * 0.6);
-        g.fillStyle = 'rgba(28,11,51,0.4)'; const sw = kp * k; g.fillRect(Math.round(W * 0.80 - sw / 2), H - 18, sw, 8); g.fillRect(Math.round(W * 0.80 - sw / 2 + 8), H - 22, sw - 16, 16);
+        g.fillStyle = 'rgba(20,26,23,0.4)'; const sw = kp * k; g.fillRect(Math.round(W * 0.80 - sw / 2), H - 18, sw, 8); g.fillRect(Math.round(W * 0.80 - sw / 2 + 8), H - 22, sw - 16, 16);
         g.drawImage(kf.img, kf.x, kf.y, kf.w, kf.h, x, y, s, kf.h * k);
       }
     },
@@ -133,7 +133,7 @@ export function createPowerFace(canvas, atlas) {
       if (f) g.drawImage(f.img, f.x, f.y, f.w, f.h, 0, 0, D, D);
       const n = Math.round(ring.length * s / STEPS);
       if (s < STEPS || !lit) {
-        g.fillStyle = '#4a4488'; for (let i = n; i < ring.length; i++) g.fillRect(ring[i][0], ring[i][1], 1, 1);
+        g.fillStyle = '#5c6b5f'; for (let i = n; i < ring.length; i++) g.fillRect(ring[i][0], ring[i][1], 1, 1);
         g.fillStyle = col; for (let i = 0; i < n; i++) g.fillRect(ring[i][0], ring[i][1], 1, 1);
       }
       const e = F.ic_light;

@@ -6,13 +6,16 @@
     "shield": { "name": "Escudo de Luz", "durationSeconds": 8 },
     "comet": { "name": "Cometa", "speed": 170, "lifetimeSeconds": 2.6, "homing": 55, "stunSeconds": 1.0, "range": 260 },
     "blackhole": { "name": "Mini Buraco Negro", "lifetimeSeconds": 15, "dropDistance": 22, "radius": 9 },
-    "pulse": { "name": "Pulso Solar", "durationSeconds": 2, "speedPenalty": 0.25, "minPosition": 6 }
+    "pulse": { "name": "Pulso Solar", "durationSeconds": 2, "speedPenalty": 0.25, "minPosition": 6 },
+    "triple": { "name": "Trio de Cometas" },
+    "magnet": { "name": "Ímã de Plasma", "durationSeconds": 2.4 },
+    "nova": { "name": "Núcleo Atômico", "durationSeconds": 4.5 }
   },
   "brackets": [
-    { "from": 1, "to": 1, "weights": { "turbo": 10, "shield": 45, "comet": 10, "blackhole": 35, "pulse": 0 } },
-    { "from": 2, "to": 3, "weights": { "turbo": 20, "shield": 30, "comet": 25, "blackhole": 25, "pulse": 0 } },
-    { "from": 4, "to": 5, "weights": { "turbo": 35, "shield": 15, "comet": 35, "blackhole": 15, "pulse": 0 } },
-    { "from": 6, "to": 7, "weights": { "turbo": 45, "shield": 5, "comet": 38, "blackhole": 4, "pulse": 8 } },
-    { "from": 8, "to": 8, "weights": { "turbo": 50, "shield": 0, "comet": 35, "blackhole": 0, "pulse": 15 } }
+    { "from": 1, "to": 1, "weights": { "turbo": 10, "shield": 45, "comet": 10, "blackhole": 35, "pulse": 0, "triple": 0, "magnet": 0, "nova": 0 } },
+    { "from": 2, "to": 3, "weights": { "turbo": 18, "shield": 26, "comet": 20, "blackhole": 20, "pulse": 0, "triple": 6, "magnet": 10, "nova": 0 } },
+    { "from": 4, "to": 5, "weights": { "turbo": 24, "shield": 13, "comet": 20, "blackhole": 13, "pulse": 0, "triple": 14, "magnet": 16, "nova": 0 } },
+    { "from": 6, "to": 7, "weights": { "turbo": 28, "shield": 4, "comet": 22, "blackhole": 3, "pulse": 8, "triple": 13, "magnet": 14, "nova": 8 } },
+    { "from": 8, "to": 8, "weights": { "turbo": 26, "shield": 0, "comet": 20, "blackhole": 0, "pulse": 14, "triple": 14, "magnet": 10, "nova": 16 } }
   ]
 }

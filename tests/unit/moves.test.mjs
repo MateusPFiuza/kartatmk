@@ -6,7 +6,8 @@ import { createRng } from '../../src/games/corrida-atomika/engine/rng.js';
 import { buildTrack, curvAt } from '../../src/games/corrida-atomika/engine/track.js';
 import { createRace, stepRace } from '../../src/games/corrida-atomika/engine/race.js';
 import { phasePhysics } from '../../src/games/corrida-atomika/engine/championship.js';
-import { usePower, addLight, DRIFT_LEVELS } from '../../src/games/corrida-atomika/engine/moves.js';
+import { addLight, DRIFT_LEVELS } from '../../src/games/corrida-atomika/engine/moves.js';
+import { usePower, addCombo, POWER_EFFECTS, kartScale } from '../../src/games/corrida-atomika/engine/powers.js';
 
 const data = loadData(), DT = 1 / 60;
 function setup(phaseIdx = 0, keep = []) {
@@ -87,7 +88,64 @@ test('luzes enchem o medidor; cheio, o poder funciona uma vez', () => {
 
 test('todo personagem tem um poder conhecido com nome e duas cores', () => {
   for (const c of data.characters) {
-    assert.ok(['shield', 'item', 'force', 'wind', 'wave', 'rocket'].includes(c.power?.effect), c.id);
+    assert.ok(POWER_EFFECTS.includes(c.power?.effect), c.id);
     assert.ok(c.power.name.length <= 22 && c.power.colors.length === 2, c.id);
   }
+});
+
+/** Corrida com um rival perto e o poder pedido na mão do jogador. */
+function withPower(effect, { dd = 40, dx = 0, phase = 0, keep = [] } = {}) {
+  const c = setup(phase, keep), o = c.r.karts[0];
+  c.me.char = { ...c.me.char, power: { ...c.me.char.power, effect } };
+  o.d = c.me.d + dd; o.x = c.me.x + dx; o.v = 200;
+  c.me.light = 1;
+  assert.ok(usePower(c.r, c.me));
+  return { ...c, o };
+}
+test('cada piloto tem um poder diferente', () => {
+  assert.equal(new Set(data.characters.map((c) => c.power.effect)).size, data.characters.length);
+});
+test('raios: tira o asteroide do caminho e afasta o rival sem girar ninguém', () => {
+  const c = withPower('rays', { dd: 120, dx: 5 }), a = { d: c.me.d + 200, x: 0, x0: 0, amp: 0, speed: 0, phase: 0, r: 9 };
+  c.track.asteroids.push(a);
+  c.go(0.3);
+  assert.ok(a.goneT > 0); assert.ok(Math.abs(c.o.x - 5) > 5); assert.equal(c.o.stunT, 0); assert.ok(c.me.shieldT > 0);
+});
+test('gigante: cresce, não gira e derruba quem encosta', () => {
+  const c = withPower('giant', { dd: 15, dx: 10 });
+  c.go(0.4); assert.ok(kartScale(c.me) > 1.3); assert.ok(c.o.stunT > 0); assert.equal(c.me.stunT, 0);
+});
+test('voo: sobe, passa por cima do asteroide e pousa', () => {
+  const c = withPower('flight', { dd: -900 });
+  c.track.asteroids.push({ d: c.me.d + 250, x: 0, x0: 0, amp: 0, speed: 0, phase: 0, r: 9 });
+  c.go(1.2); assert.ok(c.me.z > 20);
+  c.go(3); assert.equal(c.me.z, 0); assert.ok(!c.seen.includes('hit'));
+});
+test('onda, maré, redemoinho, átomos e fogo atingem o rival; o escudo dele protege', () => {
+  const hitBy = { wave: { dd: 60 }, tide: { dd: 30 }, tornado: { dd: 110 }, orbit: { dd: 20 }, rocket: { dd: -45 } };
+  for (const [fx, at] of Object.entries(hitBy)) {
+    const a = withPower(fx, at); a.go(1.4); assert.ok(a.o.safeT > 0, fx + ' atinge');
+    const b = withPower(fx, at); b.o.shieldT = 5; b.go(1.4); assert.ok(b.o.stunT <= 0 && b.o.shieldT <= 0, fx + ' gasta o escudo');
+  }
+});
+test('quem sofre um poder fica protegido por um tempo', () => {
+  const c = withPower('orbit', { dd: 20 }); c.go(0.1); assert.ok(c.o.safeT > 3);
+});
+test('mãos que servem: recolhe a fileira inteira de luzes', () => {
+  const c = withPower('serve', { dd: -900, keep: ['lights'] }); c.me.x = -40; c.me.d = c.track.lights[0].d - 60;
+  c.go(1.5); assert.ok(c.seen.filter((e) => e === 'light').length >= 6);
+});
+test('itens novos: trio solta três cometas, ímã aproxima, núcleo não gira', () => {
+  const a = setup(); a.me.item = 'triple'; a.go(1 / 60, { useItem: true });
+  assert.equal(a.r.projectiles.filter((p) => p.active).length, 3);
+  const b = setup(), o = b.r.karts[0]; o.d = b.me.d + 300; o.v = 180; b.me.item = 'magnet'; b.go(1 / 60, { useItem: true });
+  const g0 = o.d - b.me.d; b.go(1); assert.ok(o.d - b.me.d < g0 - 30);
+  const c = setup(2, ['asteroids']); c.track.asteroids.length = 1; const q = c.track.asteroids[0]; q.amp = 0; q.x0 = 0; c.me.d = q.d - 60; c.me.item = 'nova';
+  c.go(1 / 60, { useItem: true }); c.go(1); assert.ok(!c.seen.includes('hit')); assert.ok(c.me.novaT > 0);
+});
+test('combo: manobras seguidas contam, dão turbo e acabam com o tempo', () => {
+  const { r, me, go } = setup();
+  addCombo(r, me); addCombo(r, me); addCombo(r, me);
+  assert.equal(me.combo, 3); assert.ok(me.boostT > 0.4);
+  go(5); assert.equal(me.combo, 0);
 });

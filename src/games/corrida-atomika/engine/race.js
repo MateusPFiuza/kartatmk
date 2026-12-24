@@ -3,15 +3,15 @@
 import { deriveStats } from './stats.js';
 import { curvAt, halfAt } from './track.js';
 import { rankKarts } from './scoring.js';
-import { rollItem } from './items.js';
+import { rollItem, ITEM_IDS } from './items.js';
 import { aiControl, aiUseItem, AUTO_ITEM_SKILL } from './ai.js';
-import { updateDrift, lateralSpeed, updateAir, updateSlip, updateLights, nearMiss, doTrick, usePower, hasWind, inAir, addLight, react, LIGHT_GAIN } from './moves.js';
+import { updateDrift, lateralSpeed, updateAir, updateSlip, updateLights, nearMiss, doTrick, inAir, addLight, react, LIGHT_GAIN } from './moves.js';
+import { usePower, updatePower, updateFields, updateMagnet, updateNova, addCombo, updateCombo, powerOf, makeFields } from './powers.js';
 
 export const COUNTDOWN = 0, RUNNING = 1, DONE = 2;
 export const MAX_PROJECTILES = 16, MAX_TRAPS = 16, MAX_EVENTS = 64;
 const KART_LEN = 15, KART_WIDTH = 19;
 const LAST_STRETCH = 0.8;   // fração da pista em que começa a reta final
-const ITEM_ORDER = ['turbo', 'shield', 'comet', 'blackhole', 'pulse'];
 // optional physics knobs (phases.json "physics"); these defaults keep older data files working
 const num = (v, def) => (typeof v === 'number' ? v : def);
 
@@ -26,7 +26,8 @@ export function createRace({ phase, track, roster, playerIndex = -1, physics, cp
       item: null, boostT: 0, shieldT: 0, stunT: 0, pulseT: 0, invulnT: 0, spin: 0,
       z: 0, vz: 0, landT: 0, trickT: 0, trickMax: 0.5, tricked: false,          // salto e manobra
       driftDir: 0, driftT: 0, driftLevel: 0, lockT: 0,                          // derrapagem
-      slipT: 0, slipCd: 0, air: false, light: 0, powerT: 0, emote: '', emoteT: 0,                      // vácuo, medidor de luz (0..1), poder, reação
+      slipT: 0, slipCd: 0, air: false, light: 0, emote: '', emoteT: 0,              // vácuo, medidor de luz (0..1), reação
+      powerT: 0, powerMax: 1, powerN: 0, safeT: 0, magnetT: 0, magnetOn: -1, novaT: 0, combo: 0, comboT: 0,   // poder, itens especiais, combo
       offTrack: false, inDust: false, finished: false, finishTime: 0, pos: i + 1,
       startTapped: false, startTries: 0,
       ai: { lane: 0, laneT: 0, steer: 0, itemT: 0, rubber: 1, drift: 0, curve: 0, trick: false, powerT: 0 },
@@ -37,7 +38,7 @@ export function createRace({ phase, track, roster, playerIndex = -1, physics, cp
   const events = Array.from({ length: MAX_EVENTS }, () => ({ type: '', k: -1, d: 0, x: 0 }));
   return {
     phase, track, physics, skill: cpuSkill, itemsCfg, rng, karts, playerIndex,
-    projectiles, traps, events, eventCount: 0,
+    projectiles, traps, fields: makeFields(), events, eventCount: 0,
     lastStretch: false,
     playerAutoItem: false,   // accessibility option: the game uses the player's item at a sensible moment
     order: new Int8Array(karts.length),
@@ -125,10 +126,12 @@ export function stepRace(race, dt, input) {
       updateDrift(race, k, dt, k.steer, true, k.finished ? 0 : k.ai.drift);
     }
     moveKart(race, k, dt);
+    updatePower(race, k, dt); updateMagnet(race, k, dt); updateNova(race, k, dt); updateCombo(race, k, dt);
   }
   collideKarts(race);
   updateProjectiles(race, dt);
   updateTraps(race, dt);
+  updateFields(race, dt);
   rankKarts(karts, race.order);
   if (race.playerIndex >= 0) {
     const pos = karts[race.playerIndex].pos;
@@ -148,7 +151,7 @@ export function stepRace(race, dt, input) {
 
 function updateWorld(race, dt) {
   const t = race.t;
-  for (const a of race.track.asteroids) a.x = a.x0 + a.amp * Math.sin(t * a.speed + a.phase);
+  for (const a of race.track.asteroids) { if (a.goneT > 0) a.goneT -= dt; a.x = a.x0 + a.amp * Math.sin(t * a.speed + a.phase); }
   for (const b of race.track.boxes) if (b.respawn > 0) b.respawn -= dt;
 }
 
@@ -157,7 +160,7 @@ function moveKart(race, k, dt) {
   let maxV = st.maxSpeed;
   if (k.finished) maxV *= 0.55;
   if (k.boostT > 0) {
-    maxV *= 1 + race.itemsCfg.items.turbo.speedBonus;
+    maxV *= 1 + race.itemsCfg.items.turbo.speedBonus * (powerOf(k) === 'rocket' ? 1.2 : 1);
     k.boostT -= dt;
     if (k.boostT <= 0) emit(race, 'boostend', k.i);   // turbo, pad or start boost ran out
   }
@@ -166,7 +169,7 @@ function moveKart(race, k, dt) {
   if (k.invulnT > 0) k.invulnT -= dt;
   if (k.powerT > 0) k.powerT -= dt;
   if (k.emoteT > 0) k.emoteT -= dt;
-  const air = inAir(k), wind = hasWind(k), free = air || wind;   // no ar ou com o poder do vento, curva e terreno não seguram
+  const air = inAir(k), wind = powerOf(k) === 'tornado', free = air || wind;   // no ar ou com o poder do vento, curva e terreno não seguram
 
   // grip limit: on a curve no kart can go faster than its lateral grip allows (depends on Control, not on Speed).
   // A turbo raises the limit a little, so using it in a curve is still felt (and the stronger drift is the price).
@@ -250,6 +253,7 @@ function moveKart(race, k, dt) {
   // asteroids: the hitbox is a bit smaller than the drawing (hazardForgive px), so near misses feel fair
   const hf = num(P.hazardForgive, 0);
   for (const a of tr.asteroids) {
+    if (a.goneT > 0) continue;
     if (Math.abs(k.d - a.d) < a.r + 5 - hf && Math.abs(k.x - a.x) < a.r + 6 - hf) hitKart(race, k, null, 'asteroid');
     else nearMiss(race, k, a, step);
   }
@@ -264,7 +268,7 @@ export function hitKart(race, k, stunSeconds, cause) {
   k.stunT = stunSeconds ?? k.st.stunSeconds;
   k.boostT = 0;
   k.invulnT = k.stunT + race.physics.hitInvulnSeconds;
-  emit(race, 'hit', k.i, 0, cause === 'comet' ? 1 : cause === 'blackhole' ? 2 : cause === 'asteroid' ? 3 : 0);
+  emit(race, 'hit', k.i, 0, cause === 'power' ? 4 : cause === 'comet' ? 1 : cause === 'blackhole' ? 2 : cause === 'asteroid' ? 3 : 0);
   return true;
 }
 
@@ -278,7 +282,14 @@ export function useItem(race, k) {
   else if (id === 'comet') {
     const p = freeSlot(race.projectiles);
     if (p) { p.active = true; p.owner = k.i; p.d = k.d + 14; p.x = k.x; p.v = k.v + I.comet.speed; p.t = I.comet.lifetimeSeconds; p.target = -1; }
-  } else if (id === 'blackhole') {
+  } else if (id === 'triple') {
+    for (let i = -1; i <= 1; i++) {
+      const p = freeSlot(race.projectiles);
+      if (p) { p.active = true; p.owner = k.i; p.d = k.d + 14 + (i ? 0 : 8); p.x = k.x + i * 15; p.v = k.v + I.comet.speed; p.t = I.comet.lifetimeSeconds; p.target = -1; }
+    }
+  } else if (id === 'magnet') { k.magnetT = I.magnet.durationSeconds; k.boostT = Math.max(k.boostT, 0.7); }
+  else if (id === 'nova') { k.novaT = I.nova.durationSeconds; k.v = Math.max(k.v, k.st.maxSpeed); }
+  else if (id === 'blackhole') {
     const tp = freeSlot(race.traps);
     if (tp) { tp.active = true; tp.owner = k.i; tp.d = k.d - I.blackhole.dropDistance; tp.x = k.x; tp.t = I.blackhole.lifetimeSeconds; }
   } else if (id === 'pulse') {
@@ -289,7 +300,7 @@ export function useItem(race, k) {
       emit(race, 'pulsed', o.i);
     }
   }
-  emit(race, 'use', k.i, 0, ITEM_ORDER.indexOf(id));
+  emit(race, 'use', k.i, 0, ITEM_IDS.indexOf(id));
   return true;
 }
 
@@ -298,8 +309,8 @@ function freeSlot(pool) {
   return null;
 }
 
-/** Quem está com um poder ativo empurra os outros com mais força; "force" quase não é empurrado. */
-const push = (by, on) => (by.powerT > 0 ? 1.6 : 1) * (on.powerT > 0 && on.char.power?.effect === 'force' ? 0.25 : 1);
+/** Quem está com um poder ativo empurra os outros com mais força; o gigante quase não é empurrado. */
+const push = (by, on) => (by.powerT > 0 ? 1.6 : 1) * (on.powerT > 0 && on.char.power?.effect === 'giant' ? 0.25 : 1);
 
 function collideKarts(race) {
   const ks = race.karts, P = race.physics;
@@ -346,7 +357,7 @@ function updateProjectiles(race, dt) {
     for (const o of race.karts) {
       if (o.i === p.owner) continue;
       if (!inAir(o) && Math.abs(o.d - p.d) < 10 && Math.abs(o.x - p.x) < 10) {
-        hitKart(race, o, C.stunSeconds, 'comet');
+        if (hitKart(race, o, C.stunSeconds, 'comet')) addCombo(race, race.karts[p.owner]);
         p.active = false;
         emit(race, 'cometHit', o.i, p.d, p.x);
         break;

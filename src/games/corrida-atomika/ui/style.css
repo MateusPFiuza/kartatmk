@@ -1,15 +1,15 @@
 /* Corrida Atômika: menus e botões. 1 pixel do jogo = var(--gp) px de CSS. Todo texto visível é letreiro (render/font.js);
    as molduras são imagens de 9 partes geradas de assets/ui.png (ui/widgets.js). Alvos de toque nunca têm menos de 56 px. */
 :root {
-  --gp: 1.5px; --px: 2px; --ink: #1c0b33; --tap: 56px;
+  --gp: 1.5px; --px: 2px; --ink: #141a17; --tap: 56px;
   --st: env(safe-area-inset-top, 0px); --sb: env(safe-area-inset-bottom, 0px);
   --big: max(var(--tap), calc(46 * var(--gp)));
 }
 * { box-sizing: border-box; }
-html, body { margin: 0; height: 100%; background: #05071a; color: #fff; overflow: hidden; font-family: system-ui, sans-serif;
+html, body { margin: 0; height: 100%; background: #0c100e; color: #fff; overflow: hidden; font-family: system-ui, sans-serif;
   -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none; touch-action: none; overscroll-behavior: none; }
 #stage { position: absolute; left: 50%; top: 50%; width: var(--stage-w, 100vw); height: var(--stage-h, 100vh);
-  transform: translate(-50%, -50%); overflow: hidden; background: #0b1033; }
+  transform: translate(-50%, -50%); overflow: hidden; background: #111613; }
 /* com o teclado aberto, a tela encolhe: prende o palco em cima para o campo continuar visível */
 body.typing #stage { top: 0; transform: translateX(-50%); }
 #game { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; }
@@ -20,8 +20,8 @@ h1, h2, p, ul, ol, dl, dd { margin: 0; padding: 0; list-style: none; }
 
 .screen { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; gap: calc(7 * var(--gp));
   padding: calc(8 * var(--gp) + var(--st)) calc(8 * var(--gp)) calc(10 * var(--gp) + var(--sb)); }
-.screen.solid { background: #121a4d var(--bg-tile) 0 0 / calc(48 * var(--gp)) calc(48 * var(--gp)); }
-.screen.veil { background: rgba(18, 10, 48, 0.78); justify-content: center; }
+.screen.solid { background: #1a211d var(--bg-tile) 0 0 / calc(48 * var(--gp)) calc(48 * var(--gp)); }
+.screen.veil { background: rgba(16, 22, 18, 0.78); justify-content: center; }
 .screen h2 { position: relative; display: grid; justify-items: center; }
 .stack { display: flex; flex-direction: column; gap: calc(6 * var(--gp)); width: 100%; }
 .row { display: flex; gap: calc(6 * var(--gp)); width: 100%; }
@@ -39,28 +39,28 @@ h1, h2, p, ul, ol, dl, dd { margin: 0; padding: 0; list-style: none; }
 .btn:active, .round:active, .tapzone:active, #btn-item:active, #btn-power:active { transform: translateY(calc(2 * var(--gp))); filter: brightness(0.9); }
 .round { width: max(var(--tap), calc(38 * var(--gp))); height: max(var(--tap), calc(38 * var(--gp))); padding: 0; border: 0; background: none; cursor: pointer;
   display: grid; place-items: center; position: relative; z-index: 5; }
-.round::before { content: ''; position: absolute; inset: calc(3 * var(--gp)); z-index: -1; border-radius: 50%; background: rgba(28, 11, 51, 0.72);
+.round::before { content: ''; position: absolute; inset: calc(3 * var(--gp)); z-index: -1; border-radius: 50%; background: rgba(20, 26, 23, 0.72);
   box-shadow: inset 0 0 0 calc(1.5 * var(--gp)) rgba(255, 255, 255, 0.85); }
 .tl { position: absolute; left: calc(3 * var(--gp)); top: calc(3 * var(--gp) + var(--st)); }
 .tr { position: absolute; right: calc(3 * var(--gp)); top: calc(3 * var(--gp) + var(--st)); }
 button:focus { outline: none; }
-button:focus-visible, .field:focus-within { outline: calc(2 * var(--gp)) solid #7af0ff; outline-offset: calc(1 * var(--gp)); }
+button:focus-visible, .field:focus-within { outline: calc(2 * var(--gp)) solid #ffd45c; outline-offset: calc(1 * var(--gp)); }
 
 /* sem a arte da interface (falha de rede) */
-.noart .btn { background: #2b56d8; border-radius: 12px; }
+.noart .btn { background: #c8202e; border-radius: 12px; }
 .noart .btn.sun { background: #ff8a1f; }
 
 /* carregando */
 #scr-loading { justify-content: center; }
 .dots { display: flex; gap: 14px; }
-.dots i { width: 18px; height: 18px; border-radius: 50%; background: #ffd62e; animation: hop 0.7s ease-in-out infinite alternate; }
-.dots i:nth-child(2) { background: #ff6bd6; animation-delay: 0.15s; }
-.dots i:nth-child(3) { background: #4fd0ff; animation-delay: 0.3s; }
+.dots i { width: 18px; height: 18px; border-radius: 50%; background: #eab851; animation: hop 0.7s ease-in-out infinite alternate; }
+.dots i:nth-child(2) { background: #e86030; animation-delay: 0.15s; }
+.dots i:nth-child(3) { background: #c8202e; animation-delay: 0.3s; }
 @keyframes hop { to { transform: translateY(-18px); } }
 
 /* título */
-#scr-title { padding-top: calc(26 * var(--gp) + var(--st)); background: linear-gradient(rgba(18, 10, 60, 0.55), transparent 45%, transparent 60%, rgba(18, 10, 60, 0.75)); }
-.logo canvas { width: calc(264 * var(--gp)); height: calc(136 * var(--gp)); }
+#scr-title { padding-top: calc(26 * var(--gp) + var(--st)); background: linear-gradient(rgba(16, 22, 18, 0.55), transparent 45%, transparent 60%, rgba(16, 22, 18, 0.75)); }
+.logo canvas { width: calc(264 * var(--gp)); height: calc(146 * var(--gp)); }
 .tapzone { flex: 1; width: 100%; background: none; border: 0; padding: 0 0 calc(14 * var(--gp)); cursor: pointer; display: flex; flex-direction: column;
   align-items: center; justify-content: flex-end; gap: calc(8 * var(--gp)); }
 .tapzone .lb { animation: beat 0.9s ease-in-out infinite alternate; }   /* anima o letreiro, nunca o alvo do toque */
@@ -76,7 +76,7 @@ button:focus-visible, .field:focus-within { outline: calc(2 * var(--gp)) solid #
 .stats dt { grid-row: 1 / 3; }
 .stats .nm { position: relative; }
 .pips { display: flex; gap: calc(2 * var(--gp)); }
-.pips i { width: calc(14 * var(--gp)); height: calc(7 * var(--gp)); background: #0b1033; border: calc(1 * var(--gp)) solid var(--ink); box-shadow: 0 0 0 calc(0.5 * var(--gp)) #4a5aa8; }
+.pips i { width: calc(14 * var(--gp)); height: calc(7 * var(--gp)); background: #111613; border: calc(1 * var(--gp)) solid var(--ink); box-shadow: 0 0 0 calc(0.5 * var(--gp)) #5c6b5f; }
 .pips i.on { background: linear-gradient(#fff3a0 0 30%, #ffc62e 30% 65%, #ff8a1f 65%); }
 .grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: calc(3 * var(--gp)); width: 100%; }
 .slot { position: relative; aspect-ratio: 1; min-height: var(--tap); padding: 0; background: none; border: 0; cursor: pointer; }
@@ -89,12 +89,12 @@ button:focus-visible, .field:focus-within { outline: calc(2 * var(--gp)) solid #
 .slot[aria-checked="true"]::before { border-image-source: var(--ns-sun); }
 
 /* cartaz da fase */
-#scr-intro { justify-content: space-between; background: linear-gradient(rgba(18, 10, 60, 0.35), transparent 60%, rgba(18, 10, 60, 0.7)); }
-.poster { margin: calc(70 * var(--gp)) calc(-8 * var(--gp)); width: calc(100% + 16 * var(--gp)); padding: calc(20 * var(--gp)) 0 calc(26 * var(--gp)); display: flex; flex-direction: column; align-items: center;
+#scr-intro { justify-content: space-between; background: linear-gradient(rgba(16, 22, 18, 0.35), transparent 60%, rgba(16, 22, 18, 0.7)); }
+.poster { margin: calc(70 * var(--gp)) calc(-8 * var(--gp)); width: calc(100% + 16 * var(--gp)); padding: calc(32 * var(--gp)) 0 calc(36 * var(--gp)); display: flex; flex-direction: column; align-items: center;
   gap: calc(12 * var(--gp)); position: relative; isolation: isolate; }
 .poster::before { content: ''; position: absolute; inset: 0; z-index: -1; transform: skewY(-5deg); background: var(--accent, #4fc3f7);
-  border-block: calc(5 * var(--gp)) solid #fff; box-shadow: 0 0 0 calc(3 * var(--gp)) var(--ink), inset 0 calc(6 * var(--gp)) 0 rgba(28, 11, 51, 0.25), inset 0 calc(-6 * var(--gp)) 0 rgba(28, 11, 51, 0.25);
-  background-image: repeating-linear-gradient(115deg, rgba(28, 11, 51, 0.5) 0 calc(16 * var(--gp)), rgba(28, 11, 51, 0.38) 0 calc(32 * var(--gp))); }
+  box-shadow: 0 0 0 calc(3 * var(--gp)) var(--ink), inset 0 calc(5 * var(--gp)) 0 #eab851, inset 0 calc(10 * var(--gp)) 0 #e86030, inset 0 calc(15 * var(--gp)) 0 #c8202e, inset 0 calc(-5 * var(--gp)) 0 #c8202e, inset 0 calc(-10 * var(--gp)) 0 #e86030, inset 0 calc(-15 * var(--gp)) 0 #eab851;
+  background-image: repeating-linear-gradient(115deg, rgba(20, 26, 23, 0.5) 0 calc(16 * var(--gp)), rgba(20, 26, 23, 0.38) 0 calc(32 * var(--gp))); }
 .poster > * { position: relative; }
 .poster h2 { display: flex; flex-direction: column; align-items: center; gap: calc(9 * var(--gp)); }
 #intro-diff { display: flex; gap: calc(6 * var(--gp)); }
@@ -127,7 +127,7 @@ button:focus-visible, .field:focus-within { outline: calc(2 * var(--gp)) solid #
 .table li.me { border-image-source: var(--ns-me); z-index: 2; }
 .table li > * { position: relative; margin-block: calc(-8 * var(--gp)); }
 .table .pos { display: grid; justify-items: center; }
-.table .face { width: calc(26 * var(--gp)); height: calc(26 * var(--gp)); border-radius: calc(4 * var(--gp)); overflow: hidden; background: #0b1033; box-shadow: 0 0 0 calc(1.5 * var(--gp)) var(--ink); }
+.table .face { width: calc(26 * var(--gp)); height: calc(26 * var(--gp)); border-radius: calc(4 * var(--gp)); overflow: hidden; background: #111613; box-shadow: 0 0 0 calc(1.5 * var(--gp)) var(--ink); }
 .table .face canvas { width: 100%; height: 100%; object-fit: cover; }
 .table .who { display: grid; gap: calc(4 * var(--gp)); justify-items: start; overflow: visible; }
 .table .pts { display: flex; align-items: center; gap: calc(5 * var(--gp)); }
@@ -163,7 +163,7 @@ button:focus-visible, .field:focus-within { outline: calc(2 * var(--gp)) solid #
 .howto li canvas:not(.t) { width: calc(112 * var(--gp)); height: calc(76 * var(--gp)); margin: calc(-4 * var(--gp)) calc(-6 * var(--gp)) 0; }
 .howto p { position: relative; }
 
-#rotate { display: none; position: fixed; inset: 0; z-index: 30; background: #121a4d; place-items: center; align-content: center; gap: 24px; }
+#rotate { display: none; position: fixed; inset: 0; z-index: 30; background: #1a211d; place-items: center; align-content: center; gap: 24px; }
 #rotate .ic { animation: turn 1.8s ease-in-out infinite; transform: rotate(90deg); }
 @keyframes turn { 0%, 20% { transform: rotate(90deg); } 60%, 100% { transform: rotate(0); } }
 @media (orientation: landscape) and (max-height: 540px) { #rotate { display: grid; } }

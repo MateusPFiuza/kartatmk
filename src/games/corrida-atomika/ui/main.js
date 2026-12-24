@@ -27,7 +27,7 @@ const DT = 1 / 60;
 const STAT_LABELS = { speed: 'Velocidade', accel: 'Arrancada', control: 'Controle', resist: 'Resistência' };
 const POS_STYLE = ['sun', 'sky', 'bronze', 'white'];
 const posStyle = (p) => POS_STYLE[Math.min(p, 4) - 1];
-const ITEM_NAMES = { turbo: 'Turbo Foguete', shield: 'Escudo de Luz', comet: 'Cometa', blackhole: 'Mini Buraco Negro', pulse: 'Pulso Solar' };
+const ITEM_NAMES = { turbo: 'Turbo Foguete', shield: 'Escudo de Luz', comet: 'Cometa', blackhole: 'Mini Buraco Negro', pulse: 'Pulso Solar', triple: 'Trio de Cometas', magnet: 'Ímã de Plasma', nova: 'Núcleo Atômico' };
 const K_TIPS = 'corrida-atomika:tutorial', K_NAME = 'corrida-atomika:name', K_CHAR = 'corrida-atomika:last-char', K_MUTED = 'corrida-atomika:muted';
 
 const $ = (s) => document.querySelector(s);
@@ -398,10 +398,12 @@ function syncPower(me) {
   }
 }
 
+let slowT = 0;
 function handleEvents(r) {
   fx.handle(r);                                                                  // sound, particles, camera (race-fx.js)
   for (let i = 0; i < r.eventCount; i++) {
     const e = r.events[i];
+    if (e.type === 'power' && e.k === r.playerIndex && !reducedMotion.matches) slowT = 0.5;   // o tempo segura para a entrada em cena
     if (e.type === 'driftboost' && e.k === r.playerIndex) tut.drifted = true;
     hud.event(e, r);                                                             // letreiros do HUD
   }
@@ -420,7 +422,8 @@ function frame(now) {
 
   if (mode === 'race' && race) {
     if (!paused) {
-      acc += realDt * (globalThis.__corridaFastForward ? 10 : TIME_SCALE);   // fast-forward hook: tests only
+      if (slowT > 0) slowT -= realDt;
+      acc += realDt * (slowT > 0 && TIME_SCALE === 1 ? 0.3 : 1) * (globalThis.__corridaFastForward ? 10 : TIME_SCALE);   // fast-forward hook: tests only
       const me = race.karts[race.playerIndex];
       if (me.finished && race.state !== DONE) { afterFinish += realDt; if (afterFinish > 2.5) acc += realDt * 6; }
       let steps = 0;

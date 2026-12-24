@@ -1,5 +1,5 @@
 // Item roll by race position. Weights come from items.json; Solar Pulse never rolls ahead of minPosition.
-export const ITEM_IDS = Object.freeze(['turbo', 'shield', 'comet', 'blackhole', 'pulse']);
+export const ITEM_IDS = Object.freeze(['turbo', 'shield', 'comet', 'blackhole', 'pulse', 'triple', 'magnet', 'nova']);
 
 export function bracketFor(position, cfg) {
   for (const b of cfg.brackets) if (position >= b.from && position <= b.to) return b;

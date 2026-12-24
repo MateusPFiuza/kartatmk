@@ -2,6 +2,8 @@
 // cenário nas laterais. O chão é desenhado linha a linha num buffer de pixels; karts e objetos são sprites por cima.
 // O HUD fica em hud.js. Sem alocação de memória por quadro.
 import { centerAt, slopeAt, halfAt, elevAt } from '../engine/track.js';
+import { kartScale, powerOf } from '../engine/powers.js';
+import { createPowerFx } from './power-fx.js';
 import { view } from './view.js';
 
 // ---------- câmera (unidades da pista) ----------
@@ -97,7 +99,7 @@ export function createRenderer(canvas, assets) {
 
   // ---------- câmera ----------
   function moveCamera(k, dt) {
-    const boost = k.boostT > 0 && !(k.stunT > 0) ? 1 : 0;
+    const boost = k.boostT > 0 && !(k.stunT > 0) ? (powerOf(k) === 'rocket' ? 1.7 : 1) : 0;
     const f0 = W * 1.0, back0 = f0 / PLAYER_SCALE * (264 / W);
     const a = cam.init ? Math.min(1, dt * 7) : 1, slow = cam.init ? Math.min(1, dt * 3.2) : 1;
     cam.boost = lerp(cam.boost, boost, boost ? Math.min(1, dt * 9) : slow);
@@ -249,6 +251,7 @@ export function createRenderer(canvas, assets) {
     return true;
   }
   const has = (n) => !!atlas.frames[n];
+  const pfx = createPowerFx({ ctx, project, blit, atlas });
 
   function kartFrame(k) {
     const p = `kart_${k.charId}_`;
@@ -257,16 +260,18 @@ export function createRenderer(canvas, assets) {
       return has(p + 'spin7') ? `${p}spin${a}` : `${p}spin${a >> 1}`;
     }
     if ((k.z || 0) > 6 && has(p + 'air')) return p + 'air';
+    if (k.boostT > 0 && !(k.driftT > 0) && Math.abs(k.steer) < 0.3 && has(p + 'b')) return p + 'b';
     const st = k.driftT > 0 ? k.driftDir * 2 : k.steer > 0.75 ? 1.5 : k.steer < -0.75 ? -1.5 : k.steer;
     if (st >= 2) return has(p + 'r2') ? p + 'r2' : p + 'r';
     if (st <= -2) return has(p + 'l2') ? p + 'l2' : p + 'l';
+    if (Math.abs(st) >= 1.5 && has(p + 'lm')) return p + (st > 0 ? 'rm' : 'lm');
     if (st > 0.3) return has(p + 'r1') ? p + 'r1' : p + 'r';
     if (st < -0.3) return has(p + 'l1') ? p + 'l1' : p + 'l';
     return p + 'c';
   }
 
   function drawKart(k, p, t, dt) {
-    const s = p.s, x = p.x, y0 = p.y, cl = p.clip, w = KART_W * s, z = k.z || 0;
+    const s = p.s, x = p.x, y0 = p.y, cl = p.clip, w = KART_W * s * kartScale(k), z = k.z || 0;
     // sombra: fica no chão mesmo quando o kart pula
     if (y0 < cl + 2) {
       const sw = w * 0.74 / (1 + z * 0.012), sh = Math.max(1, w * 0.13);
@@ -277,7 +282,7 @@ export function createRenderer(canvas, assets) {
     const q = k.landT > 0 ? Math.sin(k.landT / 0.22 * Math.PI) * 0.2 : 0;
     const bob = k.v > 40 && z <= 0 && s > 1 ? ((t * 14 + k.i) | 0) & 1 : 0;
     const y = y0 - z * s - bob;
-    if (k.powerT > 0) aura(k, x, y, w, t, cl);
+    if (y < cl + 4) pfx.behind(k, x, y, w, t, cl);
     if (k.boostT > 0 && !(k.stunT > 0)) {
       const fw = WORLD_W.flame * s * (0.9 + (((t * 24) | 0) & 1) * 0.35);
       const off = k.driftT > 0 ? -k.driftDir * w * 0.1 : 0;
@@ -288,6 +293,7 @@ export function createRenderer(canvas, assets) {
     let fw = w * nat / (f?.kartPx || atlas.kartPx);
     if (Math.abs(fw / nat - 1) < 0.07) fw = nat;   // perto do tamanho original: pixels 1 para 1, sem falhas
     blit(fr, x, y, fw, cl, false, 1 + q, 1 - q);
+    if (y < cl + 4) pfx.front(k, x, y, w, t, cl);
     if (k.shieldT > 0) {
       ctx.globalAlpha = k.shieldT < 1.2 && ((t * 10) | 0) & 1 ? 0.35 : 0.85;
       blit('shield', x, y + w * 0.06, WORLD_W.shield * s, cl);
@@ -314,20 +320,6 @@ export function createRenderer(canvas, assets) {
     }
   }
 
-  /** Brilho do poder do piloto: raios na cor dele, atrás do kart. */
-  function aura(k, x, y, w, t, cl) {
-    const cs = k.char.power?.colors || [k.char.kartColor, '#ffffff'], cy = y - w * 0.45;
-    if (cy > cl) return;
-    ctx.globalAlpha = Math.min(1, k.powerT * 2) * 0.75;
-    const n = 14;
-    for (let i = 0; i < n; i++) {
-      const a = i / n * Math.PI * 2 + t * 1.4, r0 = w * 0.34, r1 = w * (0.72 + 0.16 * Math.sin(t * 9 + i * 2.1)), h = 0.1;
-      ctx.fillStyle = cs[i % cs.length];
-      ctx.beginPath(); ctx.moveTo(x + Math.cos(a - h) * r0, cy + Math.sin(a - h) * r0); ctx.lineTo(x + Math.cos(a) * r1, cy + Math.sin(a) * r1); ctx.lineTo(x + Math.cos(a + h) * r0, cy + Math.sin(a + h) * r0); ctx.fill();
-    }
-    ctx.globalAlpha = 1;
-  }
-
   function drawSprites(race, focus, t, dt) {
     let n = 0;
     const near = cam.camD + Z_NEAR + 2, me = focus, far = cam.camD + Z_FAR - 10;
@@ -336,7 +328,8 @@ export function createRenderer(canvas, assets) {
     for (const k of race.karts) if (!me || k === me || k.d > me.d - 34) add(k.d - (k.isPlayer ? 0.05 : 0), 5, k);
     for (const p of race.projectiles) if (p.active) add(p.d, 4, p);
     for (const p of race.traps) if (p.active) add(p.d, 3, p);
-    for (const a of track.asteroids) add(a.d, 2, a);
+    for (const f of race.fields) if (f.active) { if (f.type === 'ring') add(Math.max(near + 1, f.d), 10, f); else add(f.d, 9, f); }
+    for (const a of track.asteroids) if (!(a.goneT > 0)) add(a.d, 2, a);
     for (const b of track.boxes) if (b.respawn <= 0) add(b.d, 1, b);
     for (const l of track.lights) if (!(l.taken > 0)) add(l.d, 6, l);
     for (const r of track.ramps) add(r.d + r.len, 8, r);
@@ -349,6 +342,8 @@ export function createRenderer(canvas, assets) {
     }
     for (let o = 0; o < n; o++) {
       const sp = sprites[order[o]], r = sp.ref;
+      if (sp.kind === 9) { const p = project(r.d, r.x); if (p.ok) pfx.field(r, p, race, t); continue; }
+      if (sp.kind === 10) { pfx.ring(r, race, t); continue; }
       if (sp.kind === 8) {   // rampa: a borda da frente fica no chão e a de trás levanta
         const p = project(r.d, r.x);
         if (p.ok) blit('ramp', p.x, p.y + 3 * p.s, (r.w + 4) * p.s, p.clip);
@@ -413,7 +408,7 @@ export function createRenderer(canvas, assets) {
   /** Riscos de velocidade saindo do ponto de fuga. */
   function speedLines(t) {
     if (reduced || cam.boost < 0.15) return;
-    ctx.fillStyle = `rgba(255,255,255,${(0.55 * cam.boost).toFixed(2)})`;
+    ctx.fillStyle = `rgba(255,255,255,${Math.min(0.8, 0.55 * cam.boost).toFixed(2)})`;
     const cx = W / 2, cy = cam.hy + 10;
     for (let i = 0; i < 22; i++) {
       const a = hash(i * 91) * 6.283, ph = (t * 2.6 + hash(i * 37)) % 1, r = W * (0.42 + ph * 0.75), len = 6 + ph * 22;
@@ -434,6 +429,7 @@ export function createRenderer(canvas, assets) {
     if (ox || oy) ctx.translate(ox, oy);
     if (dt > 0) kartTrails(race, dt);
     drawSprites(race, focus, t, dt);
+    if (focus && focus.magnetT > 0 && focus.magnetOn >= 0) pfx.magnet(focus, race.karts[focus.magnetOn], t);
     drawParticles(dt);
     speedLines(t);
     ctx.setTransform(1, 0, 0, 1, 0, 0);

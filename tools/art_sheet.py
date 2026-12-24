@@ -15,7 +15,7 @@ ROOT = Path(__file__).resolve().parent.parent
 ASSETS = ROOT / 'src' / 'games' / 'corrida-atomika' / 'assets'
 CHARS = json.loads((ROOT / 'src' / 'games' / 'corrida-atomika' / 'data' / 'characters.json').read_text())['characters']
 BG = (58, 66, 112, 255)
-KART = ['c', 'l1', 'l2', 'r1', 'r2', 'air'] + [f'spin{i}' for i in range(8)]
+KART = ['c', 'l1', 'lm', 'l2', 'air', 'b'] + [f'spin{i}' for i in range(8)]
 
 
 def font(size):
@@ -43,7 +43,7 @@ def main():
         k = 4 if only else 2
         rows = [[f'kart_%s_{m}' for m in KART[:7]], [f'kart_%s_{m}' for m in KART[7:]],
                 [f'podium_%s_{i}' for i in range(4)] + ['portrait_%s']]
-        W, rh = 7 * 74 * k, [74 * k, 74 * k, 98 * k]
+        W, rh = 7 * 126 * k, [118 * k, 118 * k, 120 * k]
         sheet = Image.new('RGBA', (W, sum(rh) * len(chars)), BG)
         y = 0
         for ch in chars:
@@ -52,18 +52,18 @@ def main():
                 for n in r:
                     im = get(n % ch['id'], k)
                     sheet.alpha_composite(im, (x, y + h - im.height))
-                    x += max(74 * k, im.width + 2 * k)
+                    x += max(126 * k, im.width + 2 * k)
                 y += h
     elif mode == 'silhueta':
         k = 3
-        sheet = Image.new('RGBA', (9 * 76 * k, 150 * k), (220, 226, 240, 255))
+        sheet = Image.new('RGBA', (9 * 126 * k, 236 * k), (220, 226, 240, 255))
         for i, ch in enumerate(chars):
             for j, m in enumerate(('c', 'l2')):
                 im = get(f"kart_{ch['id']}_{m}", k)
-                sheet.paste((10, 8, 24, 255), (i * 76 * k, j * 75 * k), im)
+                sheet.paste((10, 8, 24, 255), (i * 126 * k, j * 118 * k), im)
     else:
-        k = 4
-        cw, chh = 188 * k, 166 * k
+        k = 3
+        cw, chh = 256 * k, 252 * k
         sheet = Image.new('RGBA', (cw * 3, chh * 3), (24, 26, 58, 255))
         d = ImageDraw.Draw(sheet)
         for i, ch in enumerate(chars):
@@ -71,14 +71,10 @@ def main():
             col = tuple(int(ch['kartColor'][j:j + 2], 16) for j in (1, 3, 5))
             dk = tuple(int(c * .38 + 18) for c in col)
             d.rectangle([x + k, y + k, x + cw - 2 * k, y + chh - 2 * k], fill=dk, outline=col, width=k)
-            d.text((x + 5 * k, y + 3 * k), ch['name'], fill=(255, 255, 255, 255), font=font(9 * k))
-            sheet.alpha_composite(get(f"kart_{ch['id']}_c", k), (x + 14 * k, y + 16 * k))
-            sheet.alpha_composite(get(f"kart_{ch['id']}_l2", k), (x + 104 * k, y + 16 * k))
-            for j, n in enumerate((f"portrait_{ch['id']}", f"kart_{ch['id']}_spin4", f"podium_{ch['id']}_1")):
-                im = get(n, k)
-                w = (4, 77, 131)[j]
-                im = im.resize((im.width * 3 // 4, im.height * 3 // 4), Image.NEAREST)
-                sheet.alpha_composite(im, (x + w * k, y + 160 * k - im.height))
+            d.text((x + 5 * k, y + 3 * k), ch['name'], fill=(255, 255, 255, 255), font=font(11 * k))
+            for n, px, base in (('kart_%s_c', 4, 128), ('kart_%s_l2', 126, 128), ('portrait_%s', 6, 246), ('kart_%s_spin4', 98, 246), ('podium_%s_1', 176, 246)):
+                im = get(n % ch['id'], k)
+                sheet.alpha_composite(im, (x + px * k, y + base * k - im.height), (0, 0, min(im.width, cw - px * k), im.height))
     out.parent.mkdir(parents=True, exist_ok=True)
     sheet.convert('RGB').save(out, optimize=True)
     print(out, sheet.size)

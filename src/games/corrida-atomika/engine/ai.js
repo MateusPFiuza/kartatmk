@@ -53,6 +53,7 @@ export function aiControl(race, k, dt, S = race.skill) {
     if (dd > 0 && dd < 200 && r.w < half * 1.8) { target += (r.x - target) * (S.rampSeek ?? 0.5); break; }
   }
   for (const a of tr.asteroids) {
+    if (a.goneT > 0) continue;
     const dd = a.d - k.d;
     if (dd > 0 && dd < horizon) {
       const tArrive = dd / Math.max(60, k.v);
@@ -91,9 +92,10 @@ export function aiUseItem(race, k, dt, S = race.skill) {
   let use = false;
   const id = k.item;
   if (id === 'turbo') use = !k.inDust && Math.abs(curvAt(race.track, k.d + 60)) < 0.0006;
-  else if (id === 'pulse') use = true;
+  else if (id === 'pulse' || id === 'nova') use = true;
+  else if (id === 'magnet') use = k.pos > 1 && k.stunT <= 0;
   else if (id === 'shield') use = ai.itemT > 4 || nearestBehind(race, k) < 50;
-  else if (id === 'comet') {
+  else if (id === 'comet' || id === 'triple') {
     for (const o of race.karts) { const dd = o.d - k.d; if (o !== k && dd > 0 && dd < 180 && Math.abs(o.x - k.x) < 40) { use = true; break; } }
     if (ai.itemT > 6) use = true;
   } else if (id === 'blackhole') use = nearestBehind(race, k) < 70 || ai.itemT > 5;
