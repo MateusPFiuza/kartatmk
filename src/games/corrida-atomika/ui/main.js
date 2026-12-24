@@ -5,7 +5,7 @@ import { saveLocal, topLocal, remoteEnabled, saveRemote, topRemote } from './ran
 import { createRenderer } from '../render/renderer.js';
 import { createHud } from '../render/hud.js';
 import { fitText, label, loadFont } from '../render/font.js';
-import { paintSkins, paintIcon, paintStatic, createLogo, createHero, createPowerFace, paintItemFace, createHelp } from './widgets.js';
+import { createPlates, createSweep, paintIcon, paintPhases, paintStatic, createLogo, createHero, createPowerFace, paintItemFace, createHelp } from './widgets.js';
 import { fitView, view } from '../render/view.js';
 import { createRaceFx } from './race-fx.js';
 import { createPodium } from '../render/podium.js';
@@ -25,8 +25,7 @@ const SEED = Number(params.get('seed')) || (Date.now() & 0xffffff);
 const TIPS_PARAM = params.get('tutorial');                                // '0' never shows the track tips, '1' always shows them
 const DT = 1 / 60;
 const STAT_LABELS = { speed: 'Velocidade', accel: 'Arrancada', control: 'Controle', resist: 'Resistência' };
-const POS_STYLE = ['sun', 'sky', 'bronze', 'white'];
-const posStyle = (p) => POS_STYLE[Math.min(p, 4) - 1];
+const posStyle = (p) => (p === 1 ? 'sun' : 'white');
 const ITEM_NAMES = { turbo: 'Turbo Foguete', shield: 'Escudo de Luz', comet: 'Cometa', blackhole: 'Mini Buraco Negro', pulse: 'Pulso Solar', triple: 'Trio de Cometas', magnet: 'Ímã de Plasma', nova: 'Núcleo Atômico' };
 const K_TIPS = 'corrida-atomika:tutorial', K_NAME = 'corrida-atomika:name', K_CHAR = 'corrida-atomika:last-char', K_MUTED = 'corrida-atomika:muted';
 
@@ -40,7 +39,7 @@ probe.style.cssText = 'position:fixed;visibility:hidden;padding-top:env(safe-are
 document.body.append(probe);
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 
-let data, assets, hud, fx, renderer, podium, audio, input, rng, logo, hero, power, help;
+let data, assets, hud, fx, renderer, podium, audio, input, rng, logo, hero, power, help, plates, sweep;
 let mode = 'menu';            // menu | intro | race | menu-race | podium
 let champ = null, race = null, demo = null, selected = null;
 let paused = false, acc = 0, last = 0, afterFinish = 0, lastItem = undefined, powerMax = 1, tableT = 0;
@@ -63,9 +62,9 @@ function layout() {
   if (!assets) return;
   const cs = getComputedStyle(probe);
   corner = Math.ceil(Math.max(56 / gp, 38)) + 5;
-  hud.setInsets(Math.round(parseFloat(cs.paddingTop) / gp) || 0, Math.round(parseFloat(cs.paddingBottom) / gp) || 0, corner);
-  paintSkins(assets.atlas);
-  hero.fit();
+  const top = Math.round(parseFloat(cs.paddingTop) / gp) || 0;
+  hud.setInsets(top, Math.round(parseFloat(cs.paddingBottom) / gp) || 0, corner);
+  logo.fit(top); hero.fit();
 }
 const unitPx = () => parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--px')) || 2;
 
@@ -73,14 +72,17 @@ const unitPx = () => parseFloat(getComputedStyle(document.documentElement).getPr
 const SCREENS = ['loading', 'title', 'howto', 'select', 'intro', 'pause', 'results', 'podium', 'ranking'];
 const SOLID = { select: 1, howto: 1, results: 1, ranking: 1 };   // telas opacas: nada é desenhado atrás delas
 let rankingReturn = 'title';
+const layer = (name) => (name === 'race' ? $('#hud') : $(`#scr-${name}`));
 function show(name) {
+  const from = stats.screen;
   for (const s of SCREENS) $(`#scr-${s}`).hidden = s !== name;
   $('#hud').hidden = name !== 'race';
   $('#btn-mute').hidden = name === 'race' || name === 'pause' || name === 'loading';   // in the race, sound lives in the pause menu
   stats.screen = name;
   if (name === 'title' && logo) logo.restart();
   if (name === 'select') hero.fit();
-  const focusable = name !== 'race' && $(`#scr-${name} .btn.sun`);
+  if (sweep && from !== name && from !== 'loading' && from !== 'pause' && name !== 'pause' && !reducedMotion.matches) sweep.run(layer(from), layer(name));
+  const focusable = name !== 'race' && $(`#scr-${name} .btn.main`);
   if (focusable && document.activeElement !== focusable && matchMedia('(hover: hover)').matches) focusable.focus({ preventScroll: true });
 }
 
@@ -114,7 +116,7 @@ function buildSelect() {
   // piloto surpresa
   const dice = slot('Piloto surpresa');
   dice.id = 'sel-random';
-  dice.append(make('span', 'lb', '?', { size: 'L', style: 'sun' }));
+  dice.append(make('span', 'lb', '?', { size: 'L', style: 'white' }));
   dice.addEventListener('click', () => { audio.sfx('pickup'); const o = list.filter((c) => c !== selected); selectChar(o[Math.floor(Math.random() * o.length)]); });
   selectChar(list.find((c) => c.id === lsGet(K_CHAR)) || list[0]);
 }
@@ -122,18 +124,18 @@ function selectChar(ch) {
   selected = ch;
   for (const b of $('#sel-grid').querySelectorAll('[data-id]')) b.setAttribute('aria-checked', String(b.dataset.id === ch.id));
   hero.set(ch);
-  label($('#sel-name'), ch.shortName || ch.name, { sizes: ['L', 'K', 'M'], maxW: view.W - 12, style: ch.kartColor, bounce: true, say: ch.name });
+  $('#sel-grid').style.setProperty('--kart', ch.kartColor);
+  label($('#sel-name'), ch.shortName || ch.name, { sizes: ['W', 'L', 'K'], maxW: view.W - 24, style: 'white', say: ch.name });
   const pw = $('#sel-power');
   pw.hidden = !ch.power?.name;
-  if (ch.power?.name) label(pw, ch.power.name, { sizes: ['M', 'S'], maxW: view.W - 20, style: 'sun', say: `Poder: ${ch.power.name}` });
+  if (ch.power?.name) label(pw, ch.power.name, { size: 'S', style: 'sun', say: `Poder: ${ch.power.name}` });
   $('[data-act=confirm]').setAttribute('aria-label', `Correr com ${ch.name}`);
   const dl = $('#sel-stats'); dl.replaceChildren();
   for (const k of STAT_KEYS) {
-    const row = make('div'), dt = make('dt'), nm = make('dd', 'nm', STAT_LABELS[k], { size: 'T' }), dd = make('dd', 'pips'), i = make('i', 'ic');
-    paintIcon(i, assets.atlas, `st_${k}`); dt.append(i);
+    const row = make('div'), dt = make('dt', '', STAT_LABELS[k], { size: 'S', style: 'soft' }), dd = make('dd', 'pips');
     dd.setAttribute('role', 'img'); dd.setAttribute('aria-label', `${ch.stats[k]} de 5`);
     for (let n = 1; n <= 5; n++) dd.append(make('i', n <= ch.stats[k] ? 'on' : ''));
-    row.append(dt, nm, dd); dl.append(row);
+    row.append(dt, dd); dl.append(row);
   }
 }
 
@@ -147,7 +149,7 @@ const TIPS = {
   item: ['tap', 'Toque!', 'Toque na tela para usar o item'],
   driftr: ['hold', 'Puxe e solte', 'Arraste para dentro da curva e solte para ganhar turbo'],
   driftl: ['holdl', 'Puxe e solte', 'Arraste para dentro da curva e solte para ganhar turbo'],
-  slip: ['', 'Vácuo!', 'Fique atrás de alguém para ganhar velocidade e saia para o lado'],
+  slip: ['slip', 'Vácuo!', 'Fique atrás de alguém para ganhar velocidade e saia para o lado'],
   power: ['swipe', 'Poder!', 'Deslize o dedo para cima para usar o poder'],
 };
 
@@ -239,14 +241,12 @@ function newChampionship() {
 function showIntro() {
   const ph = data.phases.phases[champ.phaseIndex];
   const n = data.phases.phases.length;
-  label($('#intro-tag'), `Fase ${champ.phaseIndex + 1}`, { size: 'K', style: 'white', bounce: true, say: `Fase ${champ.phaseIndex + 1} de ${n}` });
-  // nome gigante, uma palavra por linha; "de", "do" e parecidas ficam pequenas
+  $('#intro-tag').textContent = `Fase ${champ.phaseIndex + 1} de ${n}`;
+  paintPhases($('#intro-panels'), n, champ.phaseIndex);
+  // nome grande, uma palavra por linha; "de", "do" e parecidas ficam pequenas
   $('#intro-name').replaceChildren(...ph.name.split(' ').map((w) => make('span', 'lb', w, w.length < 3
-    ? { size: 'M', style: 'white' } : { sizes: ['X', 'W', 'L', 'K', 'M'], maxW: view.W - 6, style: 'sun', bounce: true })));
-  const level = { easy: 1, medium: 2, hard: 3 }[ph.cpuSkill] || 1, diff = $('#intro-diff');
-  diff.replaceChildren(...[1, 2, 3].map((i) => { const el = make('i', 'ic'); paintIcon(el, assets.atlas, i <= level ? 'ic_star' : 'ic_starx', 1); return el; }));
-  diff.setAttribute('role', 'img'); diff.setAttribute('aria-label', `Dificuldade: ${ph.difficulty}`);
-  $('#scr-intro').style.setProperty('--accent', ph.palette.accent);
+    ? { size: 'S', style: 'white' } : { sizes: ['X', 'W', 'L', 'K'], maxW: view.W - 24, style: 'white' })));
+  label($('#intro-diff'), ph.difficulty, { size: 'S', style: 'soft', say: `Dificuldade: ${ph.difficulty}` });
   // tutorial: só na primeira fase, até a pessoa terminar as dicas uma vez
   tut.wantTips = champ.phaseIndex === 0 && TIPS_PARAM !== '0' && (tut.wantTips || !tipsDone());
   // preview: the new track behind the card
@@ -283,44 +283,44 @@ function endRace() {
 }
 
 function row(pos, ch, name, me) {
-  const li = make('li', me ? 'me' : ''), who = make('div', 'who'), pts = make('div', 'pts');
-  if (me) li.setAttribute('aria-current', 'true');
-  who.append(make('span', 'lb', name, { size: 'S' }));
-  li.append(make('span', 'pos', String(pos), { size: 'M', style: me ? 'white' : posStyle(pos), say: `${pos}º` }), face(ch), who, pts);
+  const li = plates.watch(make('li', me ? 'me' : '')), who = make('div', 'who'), pts = make('div', 'pts');
+  if (me) { li.setAttribute('aria-current', 'true'); li.dataset.plate = 'me'; }
+  who.append(make('span', 'lb', name, { size: 'S', style: me ? 'ink' : 'white' }));
+  li.append(make('span', 'pos', String(pos), { size: 'M', style: me ? 'ink' : posStyle(pos), say: `${pos}º` }), face(ch), who, pts);
   return li;
 }
 const setPoints = (el, n, style = 'white') => label(el, String(n), { size: 'M', style, say: `${n} pontos` });
 
 /** Uma tela só: chegada da corrida com os pontos ganhos; em seguida os pontos somam e as linhas trocam para a geral. */
 function showResults(results, pos) {
-  label($('#res-title'), pos === 1 ? 'Vitória!' : `${pos}º lugar`, { sizes: ['X', 'W', 'L', 'K', 'M'], maxW: view.W - corner * 2, style: posStyle(pos), bounce: true });
+  label($('#res-title'), pos === 1 ? 'Vitória!' : `${pos}º lugar`, { sizes: ['X', 'W', 'L'], maxW: view.W - corner - 14, style: posStyle(pos) });
   const sub = $('#res-sub'), ol = $('#res-table'), over = championshipOver(champ), general = standingsList(champ);
-  label(sub, 'Corrida', { size: 'S', style: 'white' });
-  label($('#btn-next'), over ? 'Pódio!' : 'Próxima', { size: 'K', style: 'white', bounce: true, say: over ? 'Ver o pódio' : 'Próxima fase' });
+  label(sub, 'Nesta corrida', { size: 'S', style: 'soft' });
+  label($('#btn-next'), over ? 'Pódio' : 'Próxima', { size: 'L', style: 'ink', say: over ? 'Ver o pódio' : 'Próxima fase' });
   const rows = results.map((r) => {
     const s = general.find((g) => g.charId === r.charId), ch = charById(r.charId), li = row(r.position, ch, ch.shortName || ch.name, r.charId === champ.playerId);
-    const gain = pointsFor(r.position, data.points), tot = make('span', 'lb'), plus = make('span', 'lb', `+${gain}`, { size: 'S', style: r.isPlayer || r.charId === champ.playerId ? 'white' : 'mint', say: `mais ${gain}` });
-    setPoints(tot, s.points - gain); li.lastChild.append(plus, tot);
-    return { li, s, gain, tot, plus };
+    const gain = pointsFor(r.position, data.points), tint = r.charId === champ.playerId ? 'ink' : 'white', tot = make('span', 'lb'), plus = make('span', 'lb', gain ? `+${gain}` : '', { size: 'S', style: tint === 'ink' ? 'ink' : 'soft', say: `mais ${gain}` });
+    setPoints(tot, s.points - gain, tint); li.lastChild.append(plus, tot);
+    return { li, s, gain, tot, plus, tint };
   });
   ol.replaceChildren(...rows.map((r) => r.li));
   show('results');
   clearTimeout(tableT);
   const settle = (k) => {                                              // k 0..1: quanto dos pontos já somou
-    for (const r of rows) setPoints(r.tot, Math.round(r.s.points - r.gain * (1 - k)));
+    for (const r of rows) setPoints(r.tot, Math.round(r.s.points - r.gain * (1 - k)), r.tint);
     if (k < 1) { tableT = setTimeout(settle, 60, Math.min(1, k + 0.12)); return; }
     tableT = setTimeout(reorder, 350);
   };
   const reorder = () => {
-    label(sub, 'Geral', { size: 'S', style: 'sun', say: 'Classificação geral' });
+    label(sub, 'Classificação geral', { size: 'S', style: 'soft' });
     const from = new Map(rows.map((r) => [r, r.li.offsetTop]));
     rows.sort((a, b) => general.indexOf(a.s) - general.indexOf(b.s));
     ol.replaceChildren(...rows.map((r) => r.li));
     rows.forEach((r, i) => {
-      label(r.li.firstChild, String(i + 1), { size: 'M', style: r.s.charId === champ.playerId ? 'white' : posStyle(i + 1), say: `${i + 1}º` });
+      label(r.li.firstChild, String(i + 1), { size: 'M', style: r.s.charId === champ.playerId ? 'ink' : posStyle(i + 1), say: `${i + 1}º` });
       r.plus.remove();
       const dy = from.get(r) - r.li.offsetTop;
-      if (dy && !reducedMotion.matches) r.li.animate([{ transform: `translateY(${dy}px)` }, { transform: 'none' }], { duration: 480, easing: 'cubic-bezier(.3,1.3,.5,1)' });
+      if (dy && !reducedMotion.matches) r.li.animate([{ transform: `translateY(${dy}px)` }, { transform: 'none' }], { duration: 480, easing: 'cubic-bezier(.2,.8,.3,1)' });
     });
     if (rows.some((r) => from.get(r) !== r.li.offsetTop)) audio.sfx('click');
   };
@@ -330,11 +330,10 @@ const charById = (id) => data.characters.find((c) => c.id === id);
 
 function showPodium() {
   const list = standingsList(champ);
-  podium.showTitle(false);
   podium.start(list.slice(0, 3).map((s) => ({ char: charById(s.charId), points: s.points })));
   const myPos = list.findIndex((s) => s.charId === champ.playerId) + 1;
   const me = list[myPos - 1];
-  label($('#pod-title'), myPos === 1 ? 'Campeão!' : `${myPos}º lugar!`, { sizes: ['X', 'W', 'L'], maxW: view.W - 24, style: posStyle(myPos), bounce: true,
+  label($('#pod-title'), myPos === 1 ? 'Campeão!' : `${myPos}º lugar`, { sizes: ['X', 'W', 'L'], maxW: view.W - corner - 14, style: posStyle(myPos),
     say: `Você terminou em ${myPos}º lugar com ${me.points} pontos` });
   $('#pod-actions').hidden = true;
   mode = 'podium';
@@ -347,7 +346,7 @@ let pendingEntry = null, savedEntry = null;
 
 // ---------- ranking ----------
 function setNote(text, style = 'soft', say = text) { label($('#rank-note'), text, { size: 'S', style, say }); }
-const syncName = () => { const v = $('#rank-name').value; label($('#rank-show'), v || 'Seu nome', { size: 'M', style: v ? 'ink' : { ramp: ['#b9a98a', '#a8987a'], hi: '#b9a98a', lo: '#a8987a', out: null, drop: null } }); };
+const syncName = () => { const v = $('#rank-name').value; label($('#rank-show'), v || 'Seu nome', { size: 'M', style: v ? 'ink' : 'slate' }); };
 
 async function showRanking(from) {
   rankingReturn = from;
@@ -356,7 +355,7 @@ async function showRanking(from) {
   if (pendingEntry) {
     $('#rank-name').value = pendingEntry.name;
     syncName();
-    label($('#rank-mine'), `${pendingEntry.points} pontos`, { size: 'K', style: 'sun', bounce: true, say: `Seu resultado: ${pendingEntry.points} pontos em ${fmtTime(pendingEntry.time)}` });
+    label($('#rank-mine'), `${pendingEntry.points} pontos`, { size: 'K', style: 'sun', say: `Seu resultado: ${pendingEntry.points} pontos em ${fmtTime(pendingEntry.time)}` });
   }
   $('#rank-table').replaceChildren();
   $('#rank-empty').hidden = true;
@@ -377,8 +376,8 @@ async function fillRanking(saveNote) {
     const ch = charById(e.charId) || { id: e.charId, name: e.charId, initials: '?', kartColor: '#555' };
     const mine = savedEntry && e.date === savedEntry.date && e.points === savedEntry.points;
     const li = row(i + 1, ch, e.name || 'Piloto', mine);
-    li.children[2].append(make('span', 'lb', fmtTime(e.time), { size: 'T', style: 'soft' }));
-    const p = make('span', 'lb'); setPoints(p, e.points, 'sun'); li.lastChild.append(p);
+    li.children[2].append(make('span', 'lb', fmtTime(e.time), { size: 'T', style: mine ? 'ink' : 'soft' }));
+    const p = make('span', 'lb'); setPoints(p, e.points, mine ? 'ink' : 'white'); li.lastChild.append(p);
     ol.append(li);
   });
   setNote(...(saveNote || note));
@@ -386,10 +385,10 @@ async function fillRanking(saveNote) {
 
 // ---------- HUD helpers ----------
 function setItemButton(id) {
-  const btn = $('#btn-item');
+  const btn = $('#btn-item'), tier = race?.karts[race.playerIndex]?.itemTier;   // quanto mais atrás, melhor o item: a moldura mostra
   btn.classList.toggle('empty', !id);
   btn.setAttribute('aria-label', id ? `Usar ${ITEM_NAMES[id]}` : 'Sem item');
-  paintItemFace($('#item-face'), assets.atlas, id);
+  paintItemFace($('#item-face'), assets.atlas, id, tier);
 }
 /** Medidor do poder: enche com a luz; pronto, o botão acende e pula; em uso, esvazia. */
 function syncPower(me) {
@@ -507,6 +506,7 @@ async function boot() {
     if (assets) for (const el of [$('#mute-ic'), $('#sound-ic')]) paintIcon(el, assets.atlas, m ? 'ic_mute' : 'ic_sound');
     mute.setAttribute('aria-label', m ? 'Ligar som' : 'Desligar som');
     sound.setAttribute('aria-pressed', String(!m));
+    label($('#sound-lb'), m ? 'Som desligado' : 'Som ligado', { size: 'M', style: 'white' });
   };
   const toggleMute = () => { audio.unlock(); audio.setMuted(!audio.isMuted()); lsSet(K_MUTED, audio.isMuted() ? '1' : '0'); syncMute(); };
   mute.addEventListener('click', toggleMute);
@@ -525,11 +525,12 @@ async function boot() {
   hud.setReducedMotion(reducedMotion.matches);
   renderer.setHud(hud);
   fx = createRaceFx({ audio, renderer });
-  podium = createPodium(canvas, assets.atlas, '', { title: false });
+  podium = createPodium(canvas, assets.atlas);
   logo = createLogo($('#logo'), assets.atlas); hero = createHero($('#hero'), assets.atlas);
   power = createPowerFace($('#power-face'), assets.atlas); help = createHelp($('#howto'), assets.atlas);
   paintStatic(document, assets.atlas);
-  paintIcon($('#rank-cup'), assets.atlas, 'ic_cup', 3);
+  plates = createPlates(document); sweep = createSweep($('#sweep'));
+  paintIcon($('#rank-cup'), assets.atlas, 'ic_helmet', 2);
   syncMute();
   layout();
   input = createInput({ surface: stage, itemButton: $('#btn-item'), powerButton: $('#btn-power'), unitPx,
@@ -589,8 +590,8 @@ boot().catch((err) => {
   const box = $('#scr-loading');
   document.body.classList.add('noart');
   box.replaceChildren(); box.removeAttribute('aria-label');
-  const p = make('p', 'lb', 'Sem internet', { size: 'K', style: 'white', bounce: true, say: 'Não deu para carregar o jogo. Confira a internet.' });
-  const b = make('button', 'btn sun big', 'Tentar de novo', { size: 'M', style: 'white' });
+  const p = make('p', 'lb', 'Sem internet', { size: 'L', style: 'white', say: 'Não deu para carregar o jogo. Confira a internet.' });
+  const b = make('button', 'btn main', 'Tentar de novo', { size: 'M', style: 'ink' });
   b.addEventListener('click', () => location.reload());
   box.append(p, b);
 });

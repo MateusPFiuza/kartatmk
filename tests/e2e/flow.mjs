@@ -1,11 +1,11 @@
-// End-to-end flow on an emulated Pixel 5: title -> help -> select -> 3 phases (intro, race, results that turn into the
+// End-to-end flow on an emulated Pixel 5: title -> help -> select -> every phase (intro, race, results that turn into the
 // overall table) -> podium -> ranking. Phase 1 shows the first-race gestures on the track (__corrida.tip) without stopping
 // the game; using the first item saves them as done, and phase 2 must not show any (?tutorial=0 never shows them).
 // On every screenshot it also checks that visible text is always lettering (never a system font) and that touch targets
 // have at least 56 CSS px.
 // The player kart runs on autopilot (?autopilot=1) at 8x simulation speed. Fails on any console error.
 // Usage: node tests/e2e/flow.mjs   (screenshots in tests/e2e/output/)
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { serve } from '../../tools/serve.mjs';
 import { playwright } from './pw.mjs';
@@ -24,6 +24,7 @@ page.on('pageerror', (e) => errors.push(String(e)));
 page.on('requestfailed', (r) => errors.push('request failed: ' + r.url()));
 page.on('response', (r) => { if (r.status() >= 400) errors.push(`${r.status()} ${r.url()}`); });
 
+const PHASES = JSON.parse(readFileSync(new URL('../../src/games/corrida-atomika/data/phases.json', import.meta.url), 'utf8')).phases.length;
 let n = 0;
 const lint = async (name) => {
   const bad = await page.evaluate(() => {
@@ -41,23 +42,25 @@ const lint = async (name) => {
   });
   if (bad.length) throw new Error(`${name}: ${bad.join('; ')}`);
 };
-const shot = async (name) => { await lint(name); await page.waitForTimeout(250); await page.screenshot({ path: `${OUT}${String(++n).padStart(2, '0')}-${name}.png` }); console.log('  ok', name); };
+const shot = async (name) => { await page.waitForSelector('.leaving', { state: 'detached', timeout: 2000 }); await lint(name); await page.waitForTimeout(250); await page.screenshot({ path: `${OUT}${String(++n).padStart(2, '0')}-${name}.png` }); console.log('  ok', name); };
 const visible = (id, timeout = 15000) => page.waitForSelector(`#scr-${id}:not([hidden])`, { timeout });
 
+// at 8x a tip can last less than a screenshot: remember every tip that was shown
+await page.addInitScript(() => { globalThis.__tips = new Set(); const f = () => { const t = globalThis.__corrida?.tip; if (t) globalThis.__tips.add(t); requestAnimationFrame(f); }; f(); });
 try {
   await page.goto(`http://127.0.0.1:${PORT}/?autopilot=1&speed=8&seed=11`);
-  await visible('title'); await page.waitForTimeout(600); await shot('titulo');
+  await visible('title'); await page.waitForTimeout(2600); await shot('titulo');
   await page.click('[data-act=howto]'); await visible('howto'); await shot('como-jogar');
   await page.click('#scr-howto [data-act=back]'); await visible('title');
   await page.click('[data-act=play]'); await visible('select');
   await page.click('.slot[data-id="thayna-azevedo"]'); await shot('selecao');
   await page.click('[data-act=confirm]');
-  for (let phase = 1; phase <= 3; phase++) {
+  for (let phase = 1; phase <= PHASES; phase++) {
     await visible('intro'); await shot(`fase${phase}-apresentacao`);
     await page.click('[data-act=start]');
     if (phase === 1) {
       await page.waitForFunction(() => globalThis.__corrida.tip === 'start', null, { timeout: 3000 }); await shot('dica-largada');
-      await page.waitForFunction(() => globalThis.__corrida.tip === 'steer', null, { timeout: 20000 });
+      await page.waitForFunction(() => globalThis.__tips.has('steer'), null, { timeout: 20000 });
       // quem pega uma caixa ainda na primeira dica não precisa da dica da caixa: o tutorial vai direto para a do item
       const tip = await (await page.waitForFunction(() => ['box', 'item'].find((t) => globalThis.__corrida.tip === t), null, { timeout: 20000 })).jsonValue();
       await shot(tip === 'box' ? 'dica-caixa' : 'dica-item');
