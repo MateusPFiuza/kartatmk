@@ -335,9 +335,10 @@ def fill(img, m, color, a=255):
 
 
 # ------------------------------------------------------------------ logotipo
+INK = '#141a17'
 def logo():
-    """CORRIDA em arco, ATÔMIKA gigante com o Ô virando um átomo e um rastro quadriculado embaixo."""
-    W, H = 256, 132
+    """CORRIDA em arco, ATÔMIKA gigante com o Ô virando um átomo, sobre as três faixas retrô do evento."""
+    W, H = 256, 142
     img = np.zeros((H, W, 4), float)
     ss_letters = []
 
@@ -367,15 +368,14 @@ def logo():
     word('CORRIDA', 24, 4.0, 3.3, 122, 21, .16, 3, [1.05, 1, 1, 1, 1, 1, 1.05])
     word('ATÔMIKA', 43, 6.0, 5.7, 127, 82, .07, 2.4, [1.12, .92, 1.02, .92, .92, .92, 1.12], sq=.9)
 
-    # rastro quadriculado que sai de baixo das letras
-    sw = np.zeros((H, W), bool); ck = np.zeros((H, W), bool)
-    for x in range(10, 246):
-        f = (x - 10) / 236
-        cy = 118 + math.sin(f * math.pi) * -5 + f * -4; hh = 7.5 * math.sin(min(1, f * 1.15 + .1) * math.pi * .5) * (1 if f < .86 else (1 - f) / .14)
-        a, b = int(round(cy - hh)), int(round(cy + hh))
-        for y in range(a, b):
-            if 0 <= y < H:
-                sw[y, x] = True; ck[y, x] = ((int(x + y * .5) // 8) + (0 if y < cy else 1)) % 2 == 0
+    # três faixas de velocidade (amarela, laranja e vermelha) embaixo das letras, com a ponta esquerda inclinada
+    yy, xx = np.mgrid[0:H, 0:W]
+    stripes = []
+    for i, c in enumerate((['#f6cf74', '#eab851'], ['#f4803f', '#e86030'], ['#dc3440', '#c4202e'])):
+        y0 = 105 + i * 10
+        m = (yy >= y0) & (yy < y0 + 8) & (xx >= 40 - (yy - 105) * 1.1) & (xx < 236 - (yy - 105) * 1.1)
+        stripes.append((m, y0, c))
+    sw = np.logical_or.reduce([m for m, *_ in stripes])
     # órbitas do átomo: metade de trás por baixo das letras, metade da frente por cima
     ORB = [(98, 86, 35, 11, -.5), (98, 86, 35, 11, .5)]
     def ring(o, front):
@@ -393,19 +393,20 @@ def logo():
     o1 = dilate(solid, 3); drop = o1.copy()
     for k in range(1, 6): drop |= shift(o1, 0, k)
     rim = dilate(drop, 1.5)
-    fill(img, rim, '#fff6d8')
-    fill(img, drop, '#5a1238'); fill(img, o1, '#1c0b33')
-    fill(img, sw & ck, '#ffffff'); fill(img, sw & ~ck, '#2b2350')
+    fill(img, rim, '#fff0e1')
+    fill(img, drop, '#5a141a'); fill(img, o1, INK)
+    for m, y0, (hi, base) in stripes:
+        fill(img, m, base); fill(img, m & (yy < y0 + 3), hi)
     for text, c, m, t in ss_letters:
-        fill(img, dilate(m, 3), '#1c0b33')
+        fill(img, dilate(m, 3), INK)
     for text, c, m, t in ss_letters:
-        if text == 'CORRIDA': paint(img, m, t, ['#eaffff', '#7af0ff', '#2fa8ff', '#2b56e6'], '#ffffff', '#1c2f9a')
-        elif c == 'Ô': paint(img, m, t, ['#f3ffe0', '#a8ff7a', '#29d67c', '#0a8f7c'], '#ffffff', '#07535c')
-        else: paint(img, m, t, ['#fff9b0', '#ffe03a', '#ffa21f', '#f2501f'], '#ffffff', '#a81c2a')
+        if text == 'CORRIDA': paint(img, m, t, ['#ffffff', '#fff4e4', '#ffdcb4', '#eda860'], '#ffffff', '#a8602c')
+        elif c == 'Ô': paint(img, m, t, ['#ffe2c0', '#ff8a55', '#dc3038', '#9c1426'], '#ffffff', '#5a0f1c')
+        else: paint(img, m, t, ['#fff6cf', '#ffd45c', '#f7932e', '#e2492a'], '#ffffff', '#a01a26')
     oh = next(m for _, c, m, _t in ss_letters if c == 'Ô')
     back &= ~dilate(oh, 4)   # atrás do Ô, mas na frente das vizinhas
-    fill(img, dilate(back, 1) & ~dilate(oh, 2), '#1c0b33'); fill(img, back, '#5fd2ff')
-    fill(img, dilate(front, 1), '#1c0b33'); fill(img, front, '#e4fcff')
+    fill(img, dilate(back, 1) & ~dilate(oh, 2), INK); fill(img, back, '#eab851')
+    fill(img, dilate(front, 1), INK); fill(img, front, '#fff0c8')
     return img
 
 
@@ -413,7 +414,6 @@ frames['logo'] = np.clip(logo(), 0, 255).astype(np.uint8)
 
 
 # ------------------------------------------------------------------ ícones e molduras
-INK = '#1c0b33'
 
 
 def icon(name, w, h, layers, outline=True, pad=1, ink=INK):
@@ -458,20 +458,20 @@ icon('ic_hand', 30, 34, [
     ('#ffffff', many(rr(6, 1, 11.5, 20, 2.8), rr(11.5, 12, 15.5, 20, 2), rr(16, 13, 19.5, 20, 2), rr(20, 15, 23, 20, 1.6), rr(7, 17, 22, 26, 4))),
     (['#ff6a4a', '#d8283c'], rr(8, 27, 24, 33, 2)), ('#ffb09a', rr(9.5, 28, 22.5, 29.2, .5)),
     ('#a9b8ee', many(ln(1, 12.5, 14, 12.5, 20), ln(1, 17, 15, 17, 20.5), ln(1, 21, 16, 21, 21)))])
-icon('ic_pause', 16, 16, [(['#ffffff', '#cfe0ff'], many(rr(2, 1.5, 6.6, 14.5, 1), rr(9.4, 1.5, 14, 14.5, 1)))])
-icon('ic_play', 16, 16, [(['#ffffff', '#cfe0ff'], pg(3, 1, 14.5, 8, 3, 15))])
-icon('ic_back', 18, 16, [(['#ffffff', '#cfe0ff'], many(pg(1, 8, 9, 1, 9, 15), rr(8, 5.4, 16.6, 10.6, 1)))])
-icon('ic_sound', 20, 16, [(['#ffffff', '#cfe0ff'], many(rr(1, 5, 6, 11, 1), pg(4, 6, 10, 1, 10, 15, 4, 10))), ('#7af0ff', many(arc(7, 4, 14, 12, -60, 60, 1.7), arc(6, .5, 18.4, 15.5, -52, 52, 1.8)))])
+icon('ic_pause', 16, 16, [(['#ffffff', '#ffe0bc'], many(rr(2, 1.5, 6.6, 14.5, 1), rr(9.4, 1.5, 14, 14.5, 1)))])
+icon('ic_play', 16, 16, [(['#ffffff', '#ffe0bc'], pg(3, 1, 14.5, 8, 3, 15))])
+icon('ic_back', 18, 16, [(['#ffffff', '#ffe0bc'], many(pg(1, 8, 9, 1, 9, 15), rr(8, 5.4, 16.6, 10.6, 1)))])
+icon('ic_sound', 20, 16, [(['#ffffff', '#ffe0bc'], many(rr(1, 5, 6, 11, 1), pg(4, 6, 10, 1, 10, 15, 4, 10))), ('#ffd45c', many(arc(7, 4, 14, 12, -60, 60, 1.7), arc(6, .5, 18.4, 15.5, -52, 52, 1.8)))])
 icon('ic_mute', 20, 16, [(['#c7cde8', '#8f9ac9'], many(rr(1, 5, 6, 11, 1), pg(4, 6, 10, 1, 10, 15, 4, 10))), ('#ff5a5a', many(ln(2.2, 12.5, 4.5, 18.5, 11.5), ln(2.2, 18.5, 4.5, 12.5, 11.5)))])
 icon('ic_cup', 22, 22, [('#e07a14', many(arc(1, 2, 9, 12, 60, 300, 2.2), arc(13, 2, 21, 12, 240, 480, 2.2))), (GOLD, many(rr(5, 1, 17, 6, 1), pg(5, 4, 17, 4, 15, 12, 12.4, 14, 12.4, 17, 9.6, 17, 9.6, 14, 7, 12))),
                          (['#ffb02e', '#e0641c'], rr(6, 16.6, 16, 21, 1)), ('#ffffff', rr(6.6, 2.4, 8.4, 9, .8))])
-icon('ic_retry', 18, 18, [(['#ffffff', '#cfe0ff'], many(arc(2, 2.5, 16, 16.5, -30, 240, 3), pg(9.4, .6, 17.4, 2, 12.6, 9)))])
-icon('ic_flag', 20, 22, [('#cfd8f6', rr(2, 1, 4.4, 21, 1)), ('#ffffff', pg(4, 2, 19, 2, 17, 7, 19, 12, 4, 12)), ('#241a44', many(pg(4, 2, 7.8, 2, 7.8, 7, 4, 7), pg(11.6, 2, 15.3, 2, 15.3, 7, 11.6, 7), pg(7.8, 7, 11.6, 7, 11.6, 12, 7.8, 12), pg(15.3, 7, 17, 7, 19, 12, 15.3, 12)))])
+icon('ic_retry', 18, 18, [(['#ffffff', '#ffe0bc'], many(arc(2, 2.5, 16, 16.5, -30, 240, 3), pg(9.4, .6, 17.4, 2, 12.6, 9)))])
+icon('ic_flag', 20, 22, [('#ecd6bf', rr(2, 1, 4.4, 21, 1)), ('#ffffff', pg(4, 2, 19, 2, 17, 7, 19, 12, 4, 12)), ('#1a211d', many(pg(4, 2, 7.8, 2, 7.8, 7, 4, 7), pg(11.6, 2, 15.3, 2, 15.3, 7, 11.6, 7), pg(7.8, 7, 11.6, 7, 11.6, 12, 7.8, 12), pg(15.3, 7, 17, 7, 19, 12, 15.3, 12)))])
 icon('ic_arrow', 20, 18, [(GOLD, many(rr(7, 1, 13, 9, 1), pg(1.5, 7.5, 18.5, 7.5, 10, 17)))])
 icon('ic_side', 14, 18, [(GOLD, pg(12.6, 1.4, 12.6, 16.6, 1.4, 9))])
 icon('ic_light', 18, 18, [(['#fffbd0', '#ffe14a', '#ffae1f'], star(9, 9.4, 8.2, 3.6, 4)), ('#ffffff', star(9, 9.2, 4.4, 1.9, 4))])
 icon('ic_star', 18, 18, [(GOLD, star(9, 9.8, 8.4, 4.2)), ('#fffde0', star(8.4, 8.6, 3.4, 1.7))])
-icon('ic_starx', 18, 18, [('#3b3a6e', star(9, 9.8, 8.4, 4.2))])
+icon('ic_starx', 18, 18, [('#46564b', star(9, 9.8, 8.4, 4.2))])
 # atributos
 icon('st_speed', 14, 14, [(['#fff6a0', '#ffb01f'], pg(8, .6, 2, 8, 6, 8, 5, 13.4, 12, 5.6, 7.8, 5.6))])
 icon('st_accel', 14, 14, [(['#ffd62e', '#ff5a2a'], pg(7, .5, 11.6, 6, 12, 9.4, 9.6, 13, 4.4, 13, 2, 9.4, 3, 5.6, 5, 6.6)), ('#fff3a8', pg(7, 6.4, 9.4, 10, 8.4, 13, 5.6, 13, 4.8, 10))])
@@ -498,9 +498,9 @@ def disc(name, d, ramp, rim, lo, glossy=True, alpha=255):
     frames[name] = np.clip(img, 0, 255).astype(np.uint8)
 
 
-disc('bt_item', 56, ['#8fe6ff', '#39a8ff', '#2a5ff0'], '#ffffff', '#1b37a8')
-disc('bt_item_off', 56, ['#24305f', '#18204a'], '#5d6db0', '#10163a', False, 150)
-disc('bt_power', 56, ['#3a2f70', '#241a52'], '#5d6db0', '#160e38', False, 190)
+disc('bt_item', 56, ['#fff6ea', '#ffe6c8', '#f2c48c'], '#ffffff', '#b8743c')
+disc('bt_item_off', 56, ['#2c3a32', '#1a211d'], '#8a9a86', '#111613', False, 150)
+disc('bt_power', 56, ['#34443a', '#1e2822'], '#8a9a86', '#111613', False, 190)
 disc('bt_power_on', 56, ['#fff3a0', '#ffd02e', '#ff8a1c'], '#ffffff', '#c4421a')
 
 
@@ -518,11 +518,11 @@ def plate(name, ramp, rim, lo, w=24, h=28, lip=4, hi='#ffffff', alpha=255):
     frames[name] = np.clip(img, 0, 255).astype(np.uint8)
 
 
-plate('ns_sun', ['#ffe45a', '#ffb629', '#ff8a1f'], '#fff7c0', '#b8361f')
-plate('ns_sea', ['#6fd0ff', '#3a86f5', '#2b56d8'], '#d4f3ff', '#1a2f8c')
-plate('ns_dark', ['#2c3576', '#222a63'], '#6f80cc', '#131a45')
-plate('ns_panel', ['#1d2560', '#171d4e'], '#4a5aa8', '#0e1236', lip=2)
-plate('ns_me', ['#ff9a2e', '#e8552a'], '#ffe66a', '#8a1f2a', lip=2)
+plate('ns_sun', ['#ffdc74', '#f2b440', '#ec8a2c'], '#fff3cf', '#a8321f')
+plate('ns_sea', ['#f2553f', '#d42a34', '#b01c2c'], '#ffd9c0', '#5e0f1c')
+plate('ns_dark', ['#33433a', '#26332c'], '#93a48f', '#141a17')
+plate('ns_panel', ['#29352e', '#212a25'], '#5c6b5f', '#111613', lip=2)
+plate('ns_me', ['#f28a34', '#dc4a2a'], '#ffd98a', '#7a1a22', lip=2)
 plate('ns_input', ['#fff9e6', '#fff1cc'], '#ffd62e', '#b8361f', lip=2)
 
 # fundo dos menus: xadrez de corrida bem suave com estrelas
@@ -530,15 +530,15 @@ tile = np.zeros((48, 48, 4), float)
 for y in range(48):
     for x in range(48):
         k = ((x + y) // 24 + ((x - y) // 24)) % 2
-        tile[y, x] = (*rgb('#16205c' if k else '#121a4d'), 255)
-for x, y, c in ((12, 9, '#4a63c8'), (35, 30, '#ffd62e'), (24, 41, '#4a63c8'), (42, 5, '#3a4da8')):
+        tile[y, x] = (*rgb('#1f2823' if k else '#1a211d'), 255)
+for x, y, c in ((12, 9, '#54655a'), (35, 30, '#ffd62e'), (24, 41, '#54655a'), (42, 5, '#3f4f45')):
     tile[y, x] = (*rgb(c), 255)
     if c == '#ffd62e':
         for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)): tile[y + dy, x + dx] = (*rgb('#8a7a3a'), 255)
 frames['bg_tile'] = tile.astype(np.uint8)
 # elétrons do logotipo
 icon('logo_e0', 9, 9, [(['#ffffff', '#ffe14a', '#ff9d1c'], el(1, 1, 8, 8))])
-icon('logo_e1', 9, 9, [(['#ffffff', '#ff8ad8', '#e8309a'], el(1, 1, 8, 8))])
+icon('logo_e1', 9, 9, [(['#ffffff', '#ff8a5a', '#d8283c'], el(1, 1, 8, 8))])
 
 
 # === salvar

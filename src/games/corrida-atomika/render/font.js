@@ -16,16 +16,16 @@ const SIZES = {
   S: { cap: 9, head: 3, foot: 2, pad: 0, gap: 1, out: 1, drop: 1, amp: 0 },
   T: { cap: 7, head: 3, foot: 2, pad: 0, gap: 1, out: 1, drop: 0, amp: 0 },
 };
-const INK = '#1c0b33';
+const INK = '#141a17';
 export const STYLES = {
-  sun: { ramp: ['#fff9b0', '#ffe03a', '#ffa21f', '#f2501f'], hi: '#ffffff', lo: '#a81c2a', out: INK, drop: '#5a1238' },
+  sun: { ramp: ['#fff6cf', '#ffd45c', '#f7932e', '#e2492a'], hi: '#ffffff', lo: '#a01a26', out: INK, drop: '#5a141a' },
   sky: { ramp: ['#eaffff', '#7af0ff', '#2fa8ff', '#2b56e6'], hi: '#ffffff', lo: '#1c2f9a', out: INK, drop: '#141a5c' },
   mint: { ramp: ['#f3ffe0', '#a8ff7a', '#29d67c', '#0a8f7c'], hi: '#ffffff', lo: '#07535c', out: INK, drop: '#06393f' },
   pink: { ramp: ['#fff0fa', '#ff9ade', '#ff4fae', '#c81f8a'], hi: '#ffffff', lo: '#7a0f5c', out: INK, drop: '#4a0a3c' },
   bronze: { ramp: ['#fff0d8', '#ffc48a', '#f08a3c', '#b84c1c'], hi: '#ffffff', lo: '#7a2a14', out: INK, drop: '#4a1410' },
-  white: { ramp: ['#ffffff', '#ffffff', '#d5e2ff', '#a9bdf5'], hi: '#ffffff', lo: '#7d8fd6', out: INK, drop: INK },
-  soft: { ramp: ['#dfe7ff', '#c3cff8'], hi: '#dfe7ff', lo: '#c3cff8', out: '#10163a', drop: '#10163a' },
-  ink: { ramp: ['#2a1150', '#1c0b33'], hi: '#2a1150', lo: '#1c0b33', out: null, drop: null },
+  white: { ramp: ['#ffffff', '#fffaf2', '#ffe9d2', '#f0c79a'], hi: '#ffffff', lo: '#b98a5c', out: INK, drop: INK },
+  soft: { ramp: ['#fff0e1', '#ecd6bf'], hi: '#fff0e1', lo: '#ecd6bf', out: '#141a17', drop: '#141a17' },
+  ink: { ramp: ['#26332c', '#141a17'], hi: '#26332c', lo: '#141a17', out: null, drop: null },
 };
 
 const rgb = (h) => { const n = parseInt(h.slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255]; };
@@ -38,7 +38,7 @@ const tinted = new Map();
 export function styleFrom(hex) {
   let s = tinted.get(hex);
   if (!s) {
-    const c = rgb(hex), w = [255, 255, 255], k = [28, 11, 51];
+    const c = rgb(hex), w = [255, 255, 255], k = [20, 26, 23];
     s = { ramp: [toHex(mix(c, w, 0.86)), toHex(mix(c, w, 0.42)), hex, toHex(mix(c, k, 0.28))], hi: '#ffffff', lo: toHex(mix(c, k, 0.6)), out: INK, drop: toHex(mix(c, k, 0.78)) };
     tinted.set(hex, s);
   }

@@ -103,6 +103,10 @@ nenhum personagem, kart, item, pista ou HUD de jogo existente.
   reduz cada desenho à grade de pixels do jogo sem borrar, limita as cores, aplica o contorno de 1 px e monta `assets/chars.png`, que
   substitui o atlas antigo. O lado direito é o espelho do esquerdo. Quadros: corrida 124x116 com o kart de 80 px, o tamanho dele na
   tela (`c`, `l1`, `lm`, `l2`, `r1`, `rm`, `r2`, `air`, `b` do turbo, `spin0` a `spin7`), pódio 92x118, retrato 112x112, `fx_*`, `item_*` e `emote_*`.
+- **Identidade do evento**: três faixas de velocidade (amarelo `#EAB851`, laranja `#E86030`, vermelho `#C8202E`), creme `#FFF0E1`
+  e verde quase preto `#1A211D`, mais o peixe, tirados da página pública do app do Geração Atomika. Aparecem no letreiro, nos menus,
+  no cartaz da fase, na entrada do poder, no pódio e no cenário (`assets/source/world/evento.png`: placa, arquibancada, caixas de som,
+  bandeira, palco e pneus). A logo oficial não foi copiada para o repositório.
 - **Fontes pintadas** em `assets/source/` (geradas com o Codex a partir de descrições originais, uma imagem por pedido):
   `sprites/` (pilotos, efeitos e ícones), `portraits/<id>.png` (retratos do atlas antigo), `backgrounds/bg-podio.png` e `world/` (panorama e objetos de
   cada fase, objetos da pista).

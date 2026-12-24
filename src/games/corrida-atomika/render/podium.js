@@ -7,16 +7,17 @@ const W = 180, H = 320;   // desenhado nesta grade e ampliado para a tela
 import { drawText, textWidth } from './font.js';
 
 const STEPS = [
-  { place: 2, cx: 42, top: 176, color: '#c9d6ff', delay: 1.2 },
-  { place: 1, cx: 90, top: 160, color: '#ffd23f', delay: 2.2 },
-  { place: 3, cx: 138, top: 188, color: '#f0a060', delay: 0.2 },
+  { place: 2, cx: 42, top: 176, color: '#fff0e1', delay: 1.2 },
+  { place: 1, cx: 90, top: 160, color: '#eab851', delay: 2.2 },
+  { place: 3, cx: 138, top: 188, color: '#e86030', delay: 0.2 },
 ];
 const BOTTOM = 216, STEP_W = 44, RISE = 0.9;
 const CONFETTI = ['#ffd23f', '#f05a3a', '#4fc3f7', '#7cff6b', '#ff7ac6', '#ffffff'];
 // sequência da comemoração (quadros do atlas: 0 acena baixo, 1 braços para cima, 2 pulo, 3 acena com uma mão)
 const CHEER = [1, 2, 2, 1, 3, 0, 3, 1];
 const TWINKLE = [[62, 100], [118, 94], [58, 128], [123, 124], [16, 140], [164, 150], [90, 74]];
-const STEP_COL = { face: '#3a4570', light: '#56629a', dark: '#262e52', rim: '#0a0a14' };
+const STRIPES = ['#eab851', '#e86030', '#c8202e'];
+const STEP_COL = { face: '#26332c', light: '#46584d', dark: '#1a211d', rim: '#0c100e' };
 
 // opts.title = false: não desenha "PÓDIO FINAL" no canvas (útil quando outra tela fica por cima). Também dá para mudar
 // depois com podium.showTitle(false).
@@ -65,7 +66,8 @@ export function createPodium(canvas, atlas, bgPhase, opts = {}) {
     ctx.fillStyle = STEP_COL.face; ctx.fillRect(x, s.top + 6, STEP_W, h - 6);
     ctx.fillStyle = STEP_COL.light; ctx.fillRect(x, s.top + 6, 3, h - 6);
     ctx.fillStyle = STEP_COL.dark; ctx.fillRect(x + STEP_W - 4, s.top + 6, 4, h - 6); ctx.fillRect(x, BOTTOM - 4, STEP_W, 4);
-    ctx.fillStyle = s.color; ctx.fillRect(x, s.top, STEP_W, 6); ctx.fillRect(x, s.top + 9, STEP_W, 2);
+    ctx.fillStyle = s.color; ctx.fillRect(x, s.top, STEP_W, 6);
+    STRIPES.forEach((c, i) => { ctx.fillStyle = c; ctx.fillRect(x, BOTTOM - 11 + i * 3, STEP_W, 2); });   // faixas do evento
     ctx.fillStyle = '#ffffff'; ctx.fillRect(x + 1, s.top, STEP_W - 2, 1);
     ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.fillRect(x, s.top + 5, STEP_W, 1);
     drawText(ctx, String(s.place), s.cx - 4, Math.min(s.top + 16, BOTTOM - 17), 3, s.color, STEP_COL.rim);

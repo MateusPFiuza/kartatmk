@@ -22,6 +22,7 @@ SHEETS = {
     'orbita': [('w_beacon', 24), ('w_panel', 128), ('w_dome', 128), ('w_dish', 92), ('w_rocket', 84), ('w_gate_orbita', 250)],
     'nebulosa': [('w_lamp', 26), ('w_crystal_a', 72), ('w_crystal_b', 108), ('w_bloom', 88), ('w_jelly', 80), ('w_gate_nebulosa', 230)],
     'asteroides': [('w_lantern', 26), ('w_rock_a', 80), ('w_rock_b', 132), ('w_vent', 78), ('w_drill', 112), ('w_gate_asteroides', 216)],
+    'evento': [('w_sign', 128), ('w_crowd', 132), ('w_speakers', 74), ('w_flag', 44), ('w_stage', 156), ('w_tires', 104)],   # identidade do Geração Atomika
     'objetos': [('box_a', 62), ('box_b', 62), ('rock', 84), ('hole_a', 92), ('comet_a', 44), ('ramp', 190)],
 }
 PANO_W, PANO_BLEND = 400, 14
@@ -44,7 +45,7 @@ def panorama(pid):
 
 
 def sheet(pid):
-    return SRC / (f'props-{pid}.png' if pid != 'objetos' else 'objetos.png')
+    return SRC / (f'{pid}.png' if pid in ('objetos', 'evento') else f'props-{pid}.png')
 
 
 def cutouts(pid):

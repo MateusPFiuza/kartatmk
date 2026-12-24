@@ -6,6 +6,7 @@ import { text, fitText, stackText, styleFrom } from './font.js';
 
 const POS_STYLE = ['sun', 'sky', 'bronze', 'white'];
 const POP = 0.85;                       // duração de uma palavra, em segundos
+const STRIPES = ['#eab851', '#e86030', '#c8202e'];   // faixas do Geração Atomika
 const SPARK = ['#4fd0ff', '#ffb02e', '#ff6bd6'];
 
 export function createHud(ctx, atlas) {
@@ -45,7 +46,7 @@ export function createHud(ctx, atlas) {
     c.width = c.height = n;
     const g = c.getContext('2d'), r = n / 2;
     const ball = (q, col) => { g.fillStyle = col; for (let y = 0; y < n; y++) { const h = Math.sqrt(Math.max(0, q * q - (y + 0.5 - r) ** 2)); if (h > 0.4) g.fillRect(Math.round(r - h), y, Math.round(r + h) - Math.round(r - h), 1); } };
-    ball(r, '#1c0b33');
+    ball(r, '#141a17');
     ball(r - 1, '#ffffff'); ball(r - 2.4, k.char.kartColor);
     const f = frames[`portrait_${k.charId}`];
     if (f) {
@@ -108,13 +109,13 @@ export function createHud(ctx, atlas) {
     const open = reduced ? 1 : Math.min(1, u / 0.12), close = Math.min(1, (CUT - u) / 0.14), hh = Math.round(h * Math.min(open, close)), mid = y + h / 2;
     for (let x = 0; x < W; x += 2) {   // colunas de 2 px: borda em degraus, como o resto do jogo
       const sk = Math.round((W / 2 - x) * slope), top = Math.round(mid - hh / 2 + sk);
-      ctx.fillStyle = '#1c0b33'; ctx.fillRect(x, top - 4, 2, hh + 8);
-      ctx.fillStyle = cs[1]; ctx.fillRect(x, top - 2, 2, hh + 4);
+      ctx.fillStyle = '#141a17'; ctx.fillRect(x, top - 14, 2, hh + 28);
+      for (let i = 0; i < 3; i++) { ctx.fillStyle = STRIPES[i]; ctx.fillRect(x, top - 12 + i * 4, 2, 3); ctx.fillRect(x, top + hh + 1 + i * 4, 2, 3); }
       ctx.fillStyle = cs[0]; ctx.fillRect(x, top, 2, hh);
     }
     if (hh > 60) {
       ctx.save(); ctx.beginPath(); ctx.moveTo(0, mid - hh / 2 + W / 2 * slope - 34); ctx.lineTo(W, mid - hh / 2 - W / 2 * slope - 34); ctx.lineTo(W, mid + hh / 2 - W / 2 * slope); ctx.lineTo(0, mid + hh / 2 + W / 2 * slope); ctx.clip();
-      ctx.fillStyle = 'rgba(28,11,51,0.28)';
+      ctx.fillStyle = 'rgba(20,26,23,0.28)';
       for (let i = 0; i < 9; i++) { const lx = W - ((u * 620 + i * 97) % (W + 120)), ly = Math.round(mid - h / 2 + 8 + i * 10); ctx.fillRect(Math.round(lx), ly + Math.round((W / 2 - lx) * slope), 70, 3); }
       const f = frames[`portrait_${k.charId}`], slide = reduced ? 0 : Math.max(0, 1 - u / 0.2) * -120 + u * 10;
       if (f) ctx.drawImage(f.img, f.x, f.y, f.w, f.h, Math.round(4 + slide), Math.round(mid + h / 2 - f.h + (W / 2 - 60) * slope + 2), f.w, f.h);
@@ -137,7 +138,7 @@ export function createHud(ctx, atlas) {
       if (!p.active || p.owner === me.i || p.target !== me.i || p.d > me.d || me.d - p.d > 260) continue;
       if (((t * (me.d - p.d < 110 ? 14 : 7)) | 0) & 1) return;
       const f = frames.item_comet, y = view.H - 104 - inset.bottom, x = Math.max(24, Math.min(view.W - 24, view.W / 2 + (p.x - me.x) * 1.5));
-      ctx.fillStyle = '#1c0b33'; ctx.fillRect(Math.round(x) - 19, y - 19, 38, 38); ctx.fillStyle = '#ff3b4e'; ctx.fillRect(Math.round(x) - 17, y - 17, 34, 34);
+      ctx.fillStyle = '#141a17'; ctx.fillRect(Math.round(x) - 19, y - 19, 38, 38); ctx.fillStyle = '#ff3b4e'; ctx.fillRect(Math.round(x) - 17, y - 17, 34, 34);
       if (f) ctx.drawImage(f.img, f.x, f.y, f.w, f.h, Math.round(x) - 15, y - 15, 30, 30);
       return;
     }
@@ -150,13 +151,13 @@ export function createHud(ctx, atlas) {
     comboPop += dt;
     const y = view.H - 92 - inset.bottom;
     stamp(text(`x${me.combo}`, { size: 'K', style: me.combo >= 5 ? 'pink' : 'sun', bounce: true }), 36, y, pop(comboPop, 0.22));
-    ctx.fillStyle = '#1c0b33'; ctx.fillRect(14, y + 14, 44, 5); ctx.fillStyle = me.combo >= 5 ? '#ff6bd6' : '#ffd23f'; ctx.fillRect(15, y + 15, Math.round(42 * me.comboT / 4), 3);
+    ctx.fillStyle = '#141a17'; ctx.fillRect(14, y + 14, 44, 5); ctx.fillStyle = me.combo >= 5 ? '#ff6bd6' : '#ffd23f'; ctx.fillRect(15, y + 15, Math.round(42 * me.comboT / 4), 3);
   }
 
   function progress(race, me) {
     const x0 = 92, x1 = view.W - inset.corner - 20, y = 20 + inset.top, w = x1 - x0;
     if (w < 60) return;
-    ctx.fillStyle = 'rgba(28,11,51,0.75)'; ctx.fillRect(x0 - 2, y - 2, w + 4, 5);
+    ctx.fillStyle = 'rgba(20,26,23,0.75)'; ctx.fillRect(x0 - 2, y - 2, w + 4, 5);
     ctx.fillStyle = 'rgba(255,255,255,0.85)'; ctx.fillRect(x0, y, w, 1);
     const f = frames.ic_flag;
     if (f) ctx.drawImage(f.img, f.x, f.y, f.w, f.h, x1 - 1, y - 17, f.w, f.h);
