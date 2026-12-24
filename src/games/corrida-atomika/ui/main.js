@@ -265,7 +265,7 @@ function beginRace() {
   renderer.setPhase(race.phase, race.track);
   hud.reset(race); fx.reset();
   power.reset(race.karts[race.playerIndex].char);
-  renderer.intro(2.3);
+  renderer.frame(); renderer.intro(2.3);
   acc = 0; afterFinish = 0; slowT = stopT = 0; lastItem = null; powerMax = 1; paused = false;
   setItemButton(null);
   tutStart();
@@ -333,7 +333,7 @@ function showPodium() {
   podium.start(list.slice(0, 3).map((s) => ({ char: charById(s.charId), points: s.points })));
   const myPos = list.findIndex((s) => s.charId === champ.playerId) + 1;
   const me = list[myPos - 1];
-  label($('#pod-title'), myPos === 1 ? 'Campeão!' : `${myPos}º lugar`, { sizes: ['X', 'W', 'L'], maxW: view.W - corner - 14, style: posStyle(myPos),
+  label($('#pod-title'), myPos === 1 ? 'Vitória!' : `${myPos}º lugar`, { sizes: ['X', 'W', 'L'], maxW: view.W - corner - 14, style: posStyle(myPos),
     say: `Você terminou em ${myPos}º lugar com ${me.points} pontos` });
   $('#pod-actions').hidden = true;
   mode = 'podium';
@@ -469,6 +469,8 @@ function frame(now) {
     // attract mode: a CPU-only race behind the menus
     stepRace(demo, DT, null); demo.eventCount = 0;
     if (demo.state === DONE || demo.t > 40) startDemo();
+    const low = Math.max(0, Math.min(1, (420 - view.H) / 100));   // telas baixas: o cartaz ocupa mais, a cena desce mais
+    renderer.frame(0.1 + low * 0.05, 1.35 + low * 0.35);
     renderer.draw(demo, demo.karts[demo.order[0]], demo.t, realDt, false);
     logo.draw(realDt, reducedMotion.matches);
   }
@@ -526,7 +528,7 @@ async function boot() {
   renderer.setHud(hud);
   fx = createRaceFx({ audio, renderer });
   podium = createPodium(canvas, assets.atlas);
-  logo = createLogo($('#logo'), assets.atlas); hero = createHero($('#hero'), assets.atlas);
+  logo = createLogo($('#logo'), assets.atlas, assets.backgrounds[data.phases.phases[0].id]); hero = createHero($('#hero'), assets.atlas);
   power = createPowerFace($('#power-face'), assets.atlas); help = createHelp($('#howto'), assets.atlas);
   paintStatic(document, assets.atlas);
   plates = createPlates(document); sweep = createSweep($('#sweep'));

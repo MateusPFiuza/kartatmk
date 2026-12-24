@@ -42,7 +42,7 @@ const hash = (n) => { let h = Math.imul(n ^ 0x9e3779b9, 0x85ebca6b); h ^= h >>> 
 const lowTex = new Uint8Array(4096);
 for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) {
   const T = Math.PI / 32, a = Math.sin(x * T * 2 + Math.sin(y * T * 3) * 1.4) + Math.sin(y * T * 2 + Math.sin(x * T * 2) * 1.8), b = Math.sin(x * T * 3 + y * T * 2 + 1) + Math.sin(y * T * 5 - x * T * 2);
-  lowTex[y << 6 | x] = a + b * 0.45 > 1.15 ? 28 : b > 0.35 ? 20 : 16;
+  lowTex[y << 6 | x] = a + b * 0.45 > 1.15 ? 32 : b > 0.35 ? 20 : 16;
 }
 
 export function createRenderer(canvas, assets) {
@@ -55,7 +55,7 @@ export function createRenderer(canvas, assets) {
   const particles = Array.from({ length: MAX_PARTICLES }, () => ({ life: 0, max: 1, d: 0, x: 0, h: 0, vd: 0, vx: 0, vh: 0, g: 0, size: 1, color: '#fff', puff: false }));
   const proj = { x: 0, y: 0, s: 0, clip: 0, ok: false };
   const cam = { x: 0, back: 0, f: 0, e: 0, pitch: 0, camD: 0, refD: 0, slope: 0, hy: 0, side: 0, boost: 0, slip: 0, h: CAM_H, init: false };
-  let introT = 0, introMax = 1;
+  let introT = 0, introMax = 1, frameY = 0, frameZ = 1;
   let track = null, phase = null, bg = null, FP = null, props = [], hud = null, reduced = false;
   let shake = 0, flashT = 0, flashMax = 1, flashColor = '#fff', sparkT = 0;
   const groundTex = new Uint8Array(1024), roadTex = new Uint8Array(1024);
@@ -80,8 +80,8 @@ export function createRenderer(canvas, assets) {
     FP = Array.from({ length: FOGS }, (_, i) => {
       const f = Math.pow(i / (FOGS - 1), 1.35) * 0.9, m = (v) => mix(v, fog, f);
       const g = [u('groundA', c.shoulder), u('groundB', c.space)], r = [u('road'), u('roadAlt')];
-      const pal = new Uint32Array(32);
-      // 16: chão lá embaixo no voo; 24: água
+      const pal = new Uint32Array(36);
+      // 16 e 20: chão lá embaixo no voo; 24 e 28: água; 32: manchas do chão
       for (const [at, ka, kb] of [[16, 'airA', 'airB'], [24, 'waterA', 'waterB']]) for (let a = 0; a < 2; a++) {
         const v = u(a ? kb : ka, c.space2), q = at + a * 4; pal[q] = m(v); pal[q + 1] = m(shade(v, 1.16)); pal[q + 2] = m(shade(v, 0.84));
       }
@@ -89,7 +89,7 @@ export function createRenderer(canvas, assets) {
         pal[a * 4] = m(g[a]); pal[a * 4 + 1] = m(shade(g[a], 1.14)); pal[a * 4 + 2] = m(shade(g[a], 0.82));
         pal[8 + a * 4] = m(r[a]); pal[8 + a * 4 + 1] = m(shade(r[a], 1.1)); pal[8 + a * 4 + 2] = m(shade(r[a], 0.88));
       }
-      { const v = u('airC', c.space2); pal[28] = m(v); pal[29] = m(shade(v, 1.1)); pal[30] = m(shade(v, 0.88)); }
+      { const v = u('airC', c.space2); pal[32] = m(v); pal[33] = m(shade(v, 1.1)); pal[34] = m(shade(v, 0.88)); }
       return { pal, foam: m(u('waterFoam', '#e8fbff')), cliff: m(shade(g[0], 0.62)), cliffB: m(shade(g[1], 0.5)), curbA: m(u('curbA')), curbB: m(u('curbB')), edge: m(hexToU32('#f4f6ff')), line: m(u('line')), rough: m(u('shoulder')), roughB: m(shade(u('shoulder'), 1.3)),
         boost: m(u('boost')), boostB: m(shade(u('boost'), 0.62)), dust: m(u('dust')), dustB: m(shade(u('dust'), 0.7)), rampA: m(u('rampA', '#ff8a3a')), rampB: m(u('rampB', '#fff2c0')), white: m(0xffffffff), black: m(0xff181010) };
     });
@@ -131,7 +131,7 @@ export function createRenderer(canvas, assets) {
     if (introT > 0) introT = Math.max(0, introT - dt);
     const q = introT / introMax, e = reduced ? 0 : q * q * (3 - 2 * q);
     cam.h = CAM_H + 95 * e;
-    cam.back = back0 * (1 + 0.05 * cam.boost) + 330 * e;
+    cam.back = back0 * (1 + 0.05 * cam.boost) * frameZ + 330 * e;
     const drift = (k.driftDir || 0) * (k.driftT > 0 ? 1 : 0);
     cam.side = lerp(cam.side, drift, slow);
     cam.x = lerp(cam.x, k.x * 0.86 - cam.side * 9, a);
@@ -142,7 +142,7 @@ export function createRenderer(canvas, assets) {
     // olha para onde a pista vai: sobe o horizonte nas descidas e abaixa nas subidas
     const rise = (elevAt(track, k.d + 260) - eHere) / 260;
     cam.pitch = lerp(cam.pitch, rise, cam.init ? Math.min(1, dt * 4) : 1);
-    cam.hy = H * HORIZON + cam.pitch * cam.f * 0.55 + (k.z || 0) * 0.35;
+    cam.hy = H * (HORIZON + frameY) + cam.pitch * cam.f * 0.55 + (k.z || 0) * 0.35;
     cam.init = true;
   }
   const worldX = (d) => (centerAt(track, d) - centerAt(track, cam.refD) - cam.slope * (d - cam.refD)) * BEND;
@@ -423,6 +423,7 @@ export function createRenderer(canvas, assets) {
         continue;
       }
       if (sp.kind === 7) {
+        if (r.k.at && r.k.w > 180 && focus && focus.d > r.now + 14) continue;   // portal já atravessado: não tapa a corrida
         const bobZ = (r.k.z || 0) + (r.k.bob ? Math.sin(t * 0.9 + r.d) * r.k.bob : 0);
         const p = project(r.now, r.side ? r.side * (halfAt(track, r.now) + race.physics.shoulder + r.x) : r.x, bobZ);
         if (p.ok && r.k.anim && p.s > 0.45 && !reduced) motion.animated(r.k, p, t, r.d, r.flip && !r.k.noflip);
@@ -530,6 +531,8 @@ export function createRenderer(canvas, assets) {
 
   resize();
   return {
+    /** Enquadramento: desce a cena (fração da altura) e afasta a câmera. O título usa para caber embaixo do cartaz. */
+    frame: (y = 0, z = 1) => { frameY = y; frameZ = z; },
     /** Abertura da corrida: a câmera desce do alto em `s` segundos. */
     intro: (s) => { introT = introMax = s; },
     puffs(d, x, color, count, speed = 50) { if (reduced) count >>= 1; for (let i = 0; i < count; i++) { const a = i / count * 6.283; emitP(d, x, 3, Math.cos(a) * speed + 60, Math.sin(a) * speed, 10 + Math.random() * 16, 0, 0.5 + Math.random() * 0.2, 6, color, true); } },

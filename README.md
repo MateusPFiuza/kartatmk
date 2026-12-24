@@ -23,15 +23,19 @@ Tudo com um dedo; o kart acelera sozinho:
 
 | Gesto | O que faz |
 | --- | --- |
-| Arrastar para os lados | vira (relativo ao ponto onde o dedo tocou) |
-| Arrastar até o fim e segurar na curva | derrapa e carrega: faísca azul, laranja e rosa |
+| Arrastar para os lados | o kart vai para onde o dedo vai |
+| Arrastar para dentro da curva e segurar | derrapa e carrega: faísca azul, laranja e rosa |
 | Soltar o dedo na derrapagem | turbo, maior quanto mais carga |
 | Ficar atrás de alguém e sair para o lado | vácuo: ganha velocidade |
 | Toque rápido, ou botão da direita | usa o item |
 | Toque no ar, depois de uma rampa | manobra, que vira turbo ao aterrissar |
 | Deslizar para cima, ou botão da esquerda | poder do piloto, quando o medidor de luz enche |
 
-Ficar atrás de outro kart (vácuo) também dá turbo. As luzes da pista, a derrapagem e passar raspando num asteroide enchem o
+**Vácuo**: atrás de outro kart a velocidade sobe na hora (até 13%); com o vácuo cheio, sair para o lado solta um impulso. Só vale 5 s depois da largada.
+**Itens por posição**: quanto mais atrás, melhor o item. A distância até o líder conta como posições a mais (`gapSteps` em `items.json`).
+**Trechos especiais** (`zones` em `phases.json`): `water` (o kart boia, ondas viram rampas) e `air` (asas abertas, aros de luz dão turbo, sem borda de pista).
+
+**Direção no toque**: o kart anda para o lado o quanto o dedo anda e para quando ele para. A curva não empurra o jogador que usa o toque. As luzes da pista, a derrapagem e passar raspando num asteroide enchem o
 medidor.
 
 **Combo**: derrapagem, manobra, vácuo, raspão e acertar alguém com um cometa somam se vierem em até 4 s uma da outra. Em 3, 5, 7 e 9 sai um turbo.

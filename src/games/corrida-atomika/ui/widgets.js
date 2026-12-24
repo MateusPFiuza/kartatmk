@@ -62,7 +62,7 @@ export function paintStatic(root, atlas) {
 
 // ---------- abertura: o foguete passa e deixa as três faixas, que viram ATOMIKA; o 26 se desenha atrás ----------
 const ease = (u) => (u <= 0 ? 0 : u >= 1 ? 1 : 1 - (1 - u) ** 3);
-export function createLogo(canvas, atlas) {
+export function createLogo(canvas, atlas, bg = null) {
   const g = canvas.getContext('2d'), F = atlas.frames, ready = !!F.logo_26;
   let W = 0, H = 0, t = 0, drawn = -1, L = null, still = false;
 
@@ -90,6 +90,26 @@ export function createLogo(canvas, atlas) {
     // cartaz escuro com a borda inclinada: embaixo dela aparece a corrida
     L.base = canvasOf(W, H); const p = L.base.getContext('2d'); p.fillStyle = C.ink;
     for (let x = 0; x < W; x++) p.fillRect(x, 0, 1, L.edge + Math.round((W - x) / 7));
+    if (bg) skyline(p);
+  }
+
+  /** Aparecida ao fundo do cartaz: o panorama da primeira pista em poucos tons escuros, sem o céu. */
+  function skyline(p) {
+    const tones = 7, ink = [26, 33, 29], hot = [196, 84, 44], im = p.getImageData(0, 0, W, H), d = im.data;
+    const bottom = L.edge + Math.round(W * 0.075), h = Math.min(bg.h >> 1, 74), x0 = Math.round(bg.w * 0.56 - W * 1.36);   // metade do tamanho, Basílica à direita
+    const lum = (x, y) => { const c = bg.pixels[y * bg.w + (x % bg.w + bg.w) % bg.w]; return (c & 255) * 0.5 + (c >> 8 & 255) * 0.4 + (c >> 16 & 255) * 0.1; };
+    for (let x = 0; x < W; x++) {
+      let land = false;   // de cima para baixo: o céu claro fica de fora, só a silhueta da cidade entra
+      for (let y = h - 1; y >= 0; y--) {
+        const sx = x * 2 + x0, sy = bg.h - 2 - y * 2, l = (lum(sx, sy) + lum(sx + 1, sy) + lum(sx, sy + 1) + lum(sx + 1, sy + 1)) / 1020;
+        if (!land && l > 0.45) continue;
+        land = true;
+        const Y = bottom - y, i = (Y * W + x) * 4; if (Y < 0 || Y >= H || !d[i + 3]) continue;
+        const v = Math.floor((0.12 + l * 1.15) * tones) / tones;
+        for (let k = 0; k < 3; k++) d[i + k] = ink[k] + (hot[k] - ink[k]) * v;
+      }
+    }
+    p.putImageData(im, 0, 0);
   }
 
   function paint(u) {   // u: segundos desde o começo
