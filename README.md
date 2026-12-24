@@ -122,6 +122,7 @@ nenhum personagem, kart, item, pista ou HUD de jogo existente.
   cada fase, objetos da pista).
   O gerador recorta, reduz por BOX, limita as cores sem pontilhado, aplica o contorno e faz os fundos emendarem na
   horizontal. Se uma fonte faltar, entra o desenho procedural.
+- **Imagem do link compartilhado**: `node tools/share_image.mjs` gera `share.jpg` (1200x630). Texto e endereço ficam nas metas `og:` do `index.html`; ao trocar a imagem, aumente o `?v=`.
 - **Folha para aprovação**: `python3 tools/art_sheet.py` gera `docs/screenshots/pilotos.png` (os 9 pilotos); com
   `quadros` ou `silhueta` mostra todos os quadros ou só as sombras. Comparação com a versão anterior em `docs/screenshots/antes-depois.png`.
 
