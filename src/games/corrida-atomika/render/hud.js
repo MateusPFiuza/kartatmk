@@ -221,14 +221,14 @@ export function createHud(ctx, atlas) {
 
 /** Luva de astronauta mostrando um gesto; o dedo deixa as três faixas por onde passa. (x, y) é o ponto do toque.
  *  Também usada na tela de ajuda. */
-export function drawGesture(g, frames, kind, x, y, t) {
+export function drawGesture(g, frames, kind, x, y, t, reach = 34) {
   const hand = frames.ic_glove;
   if (!hand) return;
   let hx = x, hy = y;
   if (kind === 'drag') {
     const a = t * 2.6, dir = Math.cos(a) > 0 ? 1 : -1;
-    hx = x + Math.sin(a) * 34;
-    trail(g, hx, y, dir, Math.abs(Math.cos(a)) * 46);
+    hx = x + Math.sin(a) * reach;
+    trail(g, hx, y, dir, Math.abs(Math.cos(a)) * (reach + 12));
   } else if (kind === 'hold' || kind === 'holdl') {
     const u = t % 2.4, d = kind === 'hold' ? 1 : -1, go = Math.min(1, u / 0.4), lv = Math.min(2, (u - 0.4) / 0.4 | 0);
     hx = x + d * (-20 + 40 * go);
@@ -251,7 +251,7 @@ function slipstream(g, frames, x, y, t) {
   const a = frames.ic_kart, b = frames.ic_kart_me;
   if (!a || !b) return;
   x = Math.round(x); y = Math.round(y) - 26;
-  const near = Math.min(1, t / 1.1), out = Math.max(0, Math.min(1, (t - 1.5) / 0.5)), my = Math.round(y + 50 - near * 14 - out * out * 52), mx = Math.round(x + Math.sin(Math.min(1, out * 1.6) * Math.PI / 2) * 24);
+  const near = Math.min(1, t / 1.1), out = Math.max(0, Math.min(1, (t - 1.5) / 0.5)), my = Math.round(y + 56 - near * 14 - out * out * 60), mx = Math.round(x + Math.sin(Math.min(1, out * 1.6) * Math.PI / 2) * 28);
   const len = Math.round((out > 0 ? 1 - out : 1) * (my - y - 16));
   for (let i = 0; i < 3 && len > 2; i++) { g.fillStyle = C.ink; g.fillRect(x - 9 + i * 6, y + 13, 7, len + 1); g.fillStyle = STRIPES[i]; g.fillRect(x - 8 + i * 6, y + 13, 5, len); g.fillStyle = C.cream; g.fillRect(x - 8 + i * 6, y + 13 + ((t * 60 + i * 7 | 0) % Math.max(3, len - 3)), 5, 3); }
   for (const [f, fx, fy] of [[a, x, y], [b, mx, my]]) g.drawImage(f.img, f.x, f.y, f.w, f.h, fx - (f.w >> 1), fy - (f.h >> 1), f.w, f.h);

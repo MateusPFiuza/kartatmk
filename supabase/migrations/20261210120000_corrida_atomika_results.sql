@@ -1,4 +1,4 @@
--- Corrida Atômika: resultados do campeonato (3 fases) e top 10 público.
+-- Corrida Atomika: resultados do campeonato (3 fases) e top 10 público.
 -- Proposta de migração. NÃO foi aplicada em nenhum projeto: o jogo é estático e hoje não tem login (ver docs/RANKING.md).
 -- Requer Supabase Auth: cada pessoa só insere o próprio resultado (user_id = auth.uid()).
 

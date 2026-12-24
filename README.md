@@ -1,15 +1,15 @@
-# Corrida Atômika
+# Corrida Atomika
 
-Mini game de kart em pixel art do **Geração Atômika 2026** (Colo de Deus, 11 a 13 de dezembro). Vertical, para celular,
+Mini game de kart em pixel art do **Geração Atomika 2026** (Colo de Deus, 11 a 13 de dezembro). Vertical, para celular,
 jogado com um dedo. Site estático: o app do evento só abre o link.
 
 - 9 pilotos (4 santos e 5 da line-up), cada um com 14 pontos em 4 atributos.
-- 3 fases: Órbita (fácil), Nebulosa (média) e Cinturão de Asteroides (difícil). 8 karts por corrida.
+- 4 fases: Aparecida (fácil, com trechos de rio e de voo), Órbita (fácil), Nebulosa (média) e Cinturão de Asteroides (difícil). 8 karts por corrida.
 - 8 itens: Turbo Foguete, Escudo de Luz, Cometa, Mini Buraco Negro, Pulso Solar, Trio de Cometas, Ímã de Plasma e Núcleo Atômico.
 - 9 poderes, um por piloto, cada um com regra e efeito visual próprios, e um combo que premia manobras em sequência.
 - Pontos por posição somam na classificação geral e definem o pódio final.
 - Tudo original: arte gerada por script (com retratos e fundos pintados pelo Codex a partir de descrições originais),
-  música e efeitos sintetizados com Web Audio. Nenhum asset de terceiros.
+  música e efeitos sintetizados com Web Audio. De fora vêm só peças da arte oficial do evento e o desenho das letras (ver Arte).
 
 ## Jogar no computador
 
@@ -26,6 +26,7 @@ Tudo com um dedo; o kart acelera sozinho:
 | Arrastar para os lados | vira (relativo ao ponto onde o dedo tocou) |
 | Arrastar até o fim e segurar na curva | derrapa e carrega: faísca azul, laranja e rosa |
 | Soltar o dedo na derrapagem | turbo, maior quanto mais carga |
+| Ficar atrás de alguém e sair para o lado | vácuo: ganha velocidade |
 | Toque rápido, ou botão da direita | usa o item |
 | Toque no ar, depois de uma rampa | manobra, que vira turbo ao aterrissar |
 | Deslizar para cima, ou botão da esquerda | poder do piloto, quando o medidor de luz enche |
@@ -63,7 +64,7 @@ src/games/corrida-atomika/
   ui/        telas, controle por toque e teclado, ranking, carregamento de dados e assets
   data/      characters.json, phases.json, items.json, points.json (editáveis)
   assets/    manifest.json lista os atlas (nome repetido: vale o último); bg-<fase>.png (gerados)
-tools/       generate_assets.py, generate_world.py (cenários), generate_sprites.py (pilotos, efeitos e ícones), generate_ui.py (letreiro e botões), balance.mjs (equilíbrio), serve.mjs (servidor local)
+tools/       generate_assets.py, generate_world.py (cenários), generate_sprites.py (pilotos, efeitos e ícones), generate_ui.py (letreiro, abertura e ícones; precisa das fontes, ver Arte), balance.mjs (equilíbrio), serve.mjs (servidor local)
 tests/       unit/ (node --test), e2e/ (Playwright: fluxo e desempenho)
 supabase/    migração proposta para o ranking online (não aplicada)
 ```
@@ -86,7 +87,7 @@ que é público no site: só o desenho entra. Use a imagem de alguém apenas com
 
 ## Arte
 
-Toda a arte sai de `npm run assets` (Python 3 com Pillow e numpy). A direção é a dos jogos de kart dos
+A arte sai de `npm run assets` (Python 3 com Pillow e numpy); a interface, de `npm run assets:ui`. A direção é a dos jogos de kart dos
 anos 90: karts "gordinhos" com cara de pré-renderizados, cores vivas, piloto grande e cenários com profundidade, sem copiar
 nenhum personagem, kart, item, pista ou HUD de jogo existente.
 
@@ -103,10 +104,15 @@ nenhum personagem, kart, item, pista ou HUD de jogo existente.
   reduz cada desenho à grade de pixels do jogo sem borrar, limita as cores, aplica o contorno de 1 px e monta `assets/chars.png`, que
   substitui o atlas antigo. O lado direito é o espelho do esquerdo. Quadros: corrida 124x116 com o kart de 80 px, o tamanho dele na
   tela (`c`, `l1`, `lm`, `l2`, `r1`, `rm`, `r2`, `air`, `b` do turbo, `spin0` a `spin7`), pódio 92x118, retrato 112x112, `fx_*`, `item_*` e `emote_*`.
-- **Identidade do evento**: três faixas de velocidade (amarelo `#EAB851`, laranja `#E86030`, vermelho `#C8202E`), creme `#FFF0E1`
-  e verde quase preto `#1A211D`, mais o peixe, tirados da página pública do app do Geração Atomika. Aparecem no letreiro, nos menus,
-  no cartaz da fase, na entrada do poder, no pódio e no cenário (`assets/source/world/evento.png`: placa, arquibancada, caixas de som,
-  bandeira, palco e pneus). A logo oficial não foi copiada para o repositório.
+- **Interface** (`tools/generate_ui.py`, peças em `assets/source/ui/`): a identidade oficial do Geração Atomika na grade de pixels do
+  jogo. Três faixas (amarelo `#EAB857`, laranja `#E66131`, vermelho `#C92131`), creme `#FFF0E1` e verde quase preto `#1A211D`, tudo
+  chapado e com cortes inclinados. O foguete, o peixe no anel, a plaqueta, o 26 de contorno e o desenho do capacete vêm da arte oficial;
+  os ícones de item, a luva e o kart foram gerados com o Codex nessa mesma linguagem. As faixas aparecem na abertura, no botão
+  principal, na linha de progresso, nas palavras da corrida, na troca de tela e no pódio. A plaqueta é o medidor do poder.
+- **Letras**: Sansgeo (tudo) e Andale Mono (etiquetas técnicas). As duas são comerciais e a licença não deixa guardar o arquivo em
+  servidor público: **nunca coloque .otf ou .ttf no repositório**. Só entram as letras já desenhadas em pixels no `ui.png`. Para gerar de novo:
+  `ATMK_FONT=/caminho/Sansgeo.otf ATMK_FONT_MONO=/caminho/AndaleMono.ttf npm run assets:ui` (Pillow, numpy e fontTools).
+  Sem as variáveis o gerador para com um aviso e o `ui.png` atual continua valendo. `npm run assets` gera o resto e não precisa das fontes.
 - **Fontes pintadas** em `assets/source/` (geradas com o Codex a partir de descrições originais, uma imagem por pedido):
   `sprites/` (pilotos, efeitos e ícones), `portraits/<id>.png` (retratos do atlas antigo), `backgrounds/bg-podio.png` e `world/` (panorama e objetos de
   cada fase, objetos da pista).

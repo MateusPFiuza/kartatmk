@@ -15,14 +15,14 @@ const CHEER = [1, 2, 2, 1, 3, 0, 3, 1];
 const PAPER = [...STRIPES, C.cream];
 
 export function createPodium(canvas, atlas) {
-  const ctx = canvas.getContext('2d', { alpha: false });
+  const ctx = canvas.getContext('2d', { alpha: false }), calm = matchMedia('(prefers-reduced-motion: reduce)');
   const conf = Array.from({ length: 44 }, (_, i) => ({ x: 0, y: 999, v: 0, c: PAPER[i & 3] }));
   let top = [], t = 0;
 
   function start(entries) {   // entries: [{char, points}] para o 1º, 2º e 3º (pode ter menos)
     top = entries.map((e) => {
       const nm = e.char.shortName || e.char.name, wide = (view.W - 24) / 3, one = text(nm, { size: 'S' }), ws = nm.split(' ');
-      const name = one.width <= wide || ws.length < 2 ? one : stackText([ws[0], ws.slice(1).join(' ')], ['S'], wide);
+      const name = one.width <= wide || ws.length < 2 ? one : stackText([ws[0], ws.slice(1).join(' ')], ['S'], wide, { center: true });
       return { ...e, name, pts: text(String(e.points), { size: 'K', style: 'sun' }) };
     });
     t = 0;
@@ -37,7 +37,7 @@ export function createPodium(canvas, atlas) {
 
   function draw(dt) {
     t += dt;
-    const { W, H } = view, w = Math.floor((W - 24 - GAP * 2) / 3), base = H - 176, tall = Math.max(1, Math.min(1.5, H / 440)), end = STEPS[2].delay + RISE, party = t > end;
+    const { W, H } = view, w = Math.floor((W - 24 - GAP * 2) / 3), base = H - 184, tall = Math.max(0.6, Math.min(1.4, (base - 200) / 92)), end = STEPS[2].delay + RISE, party = t > end;
     if (canvas.width !== W || canvas.height !== H) { canvas.width = W; canvas.height = H; }
     ctx.imageSmoothingEnabled = false;
     ctx.fillStyle = C.ink; ctx.fillRect(0, 0, W, H);
@@ -52,20 +52,22 @@ export function createPodium(canvas, atlas) {
     }
     for (const s of STEPS) {
       const e = top[s.place - 1], x = 12 + s.col * (w + GAP), cx = x + w / 2, sh = Math.round(s.h * tall), y = base - sh, k = Math.max(0, Math.min(1, (t - s.delay) / RISE));
+      ctx.fillStyle = C.slate;                                                // fundo claro atrás de cada piloto: roupa escura não some
+      for (let i = 0; i < w && s.place > 1; i++) { const lean = Math.round(i / 7); ctx.fillRect(x + i, y - 126 + (s.col ? 12 - lean : lean), 1, 122 - (s.col ? 12 - lean : lean)); }
       if (e && k > 0) {
-        const rise = 1 - (1 - k) ** 3, frame = party ? CHEER[(Math.floor(t * 6) + s.place * 3) & 7] : 0;
+        const rise = 1 - (1 - k) ** 3, frame = party ? (calm.matches ? 1 : CHEER[(Math.floor(t * 6) + s.place * 3) & 7]) : 0;
         ctx.save(); ctx.beginPath(); ctx.rect(0, 0, W, y + 1); ctx.clip();   // sobe por trás do painel
         sprite(e, cx, y + 2 + (1 - rise) * FEET, frame);
         ctx.restore();
       }
       ctx.fillStyle = s.color;
       for (let i = 0; i < w; i++) ctx.fillRect(x + i, y, 1, sh + Math.round(s.l + (s.r - s.l) * i / w));
-      const n = text(String(s.place), { size: s.place === 1 ? 'X' : 'W', style: s.ink });
+      const n = text(String(s.place), { size: sh < 44 ? 'K' : s.place === 1 && sh > 70 ? 'X' : 'W', style: s.ink });
       ctx.drawImage(n, Math.round(cx - n.width / 2), y + Math.round((sh - n.cap) / 2) - n.top);
-      if (e && k >= 1) { ctx.drawImage(e.name, x, base + 18 - (e.name.top || 0)); ctx.drawImage(e.pts, x, base + 22 + e.name.height - e.pts.top); }
+      if (e && k >= 1) { ctx.drawImage(e.name, Math.round(cx - e.name.width / 2), base + 18 - (e.name.top || 0)); ctx.drawImage(e.pts, Math.round(cx - e.pts.width / 2), base + 22 + e.name.height - e.pts.top); }
     }
     // papel picado: pedaços das faixas
-    if (party) {
+    if (party && !calm.matches) {
       for (const c of conf) {
         if (c.y > H) { if (Math.random() < 0.05) { c.x = Math.random() * W; c.y = -8; c.v = 60 + Math.random() * 60; } continue; }
         c.y += c.v * dt; c.x -= c.v * 0.35 * dt;

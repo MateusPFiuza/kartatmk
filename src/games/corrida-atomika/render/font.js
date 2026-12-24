@@ -131,13 +131,13 @@ export function fitText(str, sizes, maxW, opts = {}) {
   return c;
 }
 
-/** Várias linhas alinhadas à esquerda num canvas só. */
+/** Várias linhas num canvas só, à esquerda ou centradas (opts.center). */
 export function stackText(lines, sizes, maxW, opts = {}) {
   const parts = lines.map((l) => fitText(l, sizes, maxW, opts)), c = document.createElement('canvas'), gap = 4;
   c.width = Math.max(...parts.map((p) => p.width));
   c.height = parts.reduce((h, p) => h + p.height + gap, -gap);
   let y = 0;
-  for (const p of parts) { c.getContext('2d').drawImage(p, 0, y); y += p.height + gap; }
+  for (const p of parts) { c.getContext('2d').drawImage(p, opts.center ? (c.width - p.width) >> 1 : 0, y); y += p.height + gap; }
   return c;
 }
 

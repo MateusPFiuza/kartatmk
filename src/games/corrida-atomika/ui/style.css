@@ -132,9 +132,9 @@ button:focus-visible, .field:focus-within { outline: calc(1 * var(--gp)) solid v
 
 /* ajuda */
 .howto { display: grid; grid-auto-rows: minmax(0, 1fr); width: 100%; flex: 1 1 0; min-height: 0; }
-.howto li { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: calc(10 * var(--gp)); min-height: 0; overflow: hidden; }
+.howto li { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: calc(6 * var(--gp)); min-height: 0; overflow: hidden; }
 .howto li + li { border-top: calc(1 * var(--gp)) solid var(--panel); }
-.howto li > canvas { width: calc(84 * var(--gp)); }
+.howto li > canvas { margin-left: calc(-8 * var(--gp)); width: calc(84 * var(--gp)); }
 .howto .say { display: grid; gap: calc(6 * var(--gp)); justify-items: start; }
 
 #rotate { display: none; position: fixed; inset: 0; z-index: 30; background: var(--ink); place-items: center; align-content: center; gap: 24px; }

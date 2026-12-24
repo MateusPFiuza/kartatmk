@@ -54,7 +54,7 @@ export function paintIcon(el, atlas, name = el.dataset.ic, scale = 1) {
 
 /** Preenche os letreiros (data-t, data-f="tamanho estilo"), os ícones e o desenho técnico do capacete escritos no HTML. */
 export function paintStatic(root, atlas) {
-  for (const el of root.querySelectorAll('.lb')) { const [size, style] = el.dataset.f.split(' '); label(el, el.dataset.t, { size, style }); }
+  for (const el of root.querySelectorAll('.lb')) { const [size, style] = el.dataset.f.split(' '), main = el.closest('.btn.main'); label(el, el.dataset.t, main ? { sizes: [size, 'K', 'M'], maxW: view.W - 102, style } : { size, style }); }
   for (const el of root.querySelectorAll('.ic')) paintIcon(el, atlas);
   const f = atlas.frames.helmet, st = document.documentElement.style;
   if (f) { const c = tint(f, '#364139'); st.setProperty('--helmet', `url(${c.toDataURL()})`); st.setProperty('--helmet-w', c.width); st.setProperty('--helmet-h', c.height); }
@@ -74,7 +74,7 @@ export function createLogo(canvas, atlas) {
     const row = a.w + 5 + badge.w - 9, x0 = Math.round((W - row) / 2), y26 = Math.round(H * 0.07) + top, y1 = y26 + 70, y2 = y1 + cap + 11;
     const right = Math.min(W - 6, x0 + row), ax = right - b.w;
     L = { a, b, cap, x0, y1, y2, ax, x26: Math.round((W - num.w) / 2), y26, bx: x0 + a.w + 5, by: y1 - 12, edge: y26 + num.h + 16,
-      la: text('CORRIDA', { size: 'W' }), lb: text('ATOMIKA', { size: 'W' }), tag: text('Aparecida SP', { size: 'T', style: 'soft' }) };
+      la: text('CORRIDA', { size: 'W' }), lb: text('ATOMIKA', { size: 'W' }), tag: text('Aparecida SP', { size: 'T' }) };
     // pixels do 26 em ordem de traço, sem os que passam por trás das palavras
     const c = canvasOf(num.w, num.h), q = c.getContext('2d', { willReadFrequently: true }); put(q, num, 0, 0);
     const d = q.getImageData(0, 0, num.w, num.h).data, list = [];
@@ -94,12 +94,13 @@ export function createLogo(canvas, atlas) {
 
   function paint(u) {   // u: segundos desde o começo
     const { a, b, cap, x0, y1, y2, ax } = L;
-    g.clearRect(0, 0, W, H); g.drawImage(L.base, 0, 0);
-    // 26
-    const n = Math.round(L.line.length * ease((u - 0.25) / 1.3));
-    g.fillStyle = C.cream; for (let i = 0; i < L.line.length && L.line[i][0] <= ease((u - 0.25) / 1.3); i++) g.fillRect(L.line[i][1], L.line[i][2], 1, 1);
+    const pen = ease((u - 0.25) / 1.3), done = pen >= 1;
+    const line = (to) => { to.fillStyle = C.cream; for (let i = 0; i < L.line.length && L.line[i][0] <= pen; i++) to.fillRect(L.line[i][1], L.line[i][2], 1, 1); };
+    if (done && !L.full) { L.full = canvasOf(W, H); const f = L.full.getContext('2d'); f.drawImage(L.base, 0, 0); line(f); }   // traço completo: guarda pronto
+    g.clearRect(0, 0, W, H); g.drawImage(done ? L.full : L.base, 0, 0);
+    if (!done) line(g);
     const glow = u > 4 ? ((u - 4) % 7) / 1.8 : 2;   // de tempos em tempos um brilho percorre o contorno
-    if (glow < 1.1 && n) for (const [o, x, y] of L.line) if (o < glow && o > glow - 0.09) { g.fillStyle = C.yellow; g.fillRect(x, y, 1, 1); g.fillRect(x + 1, y, 1, 1); }
+    if (glow < 1.1) for (const [o, x, y] of L.line) if (o < glow && o > glow - 0.09) { g.fillStyle = C.yellow; g.fillRect(x, y, 1, 1); g.fillRect(x + 1, y, 1, 1); }
     // foguete e faixas
     const r = F.rocket, nose = -20 + (W + r.w + 60) * Math.min(1.2, u / 0.7), tail = nose - r.w + 8;
     const hh = [9, 10, 9]; let y = y2;
@@ -124,7 +125,7 @@ export function createLogo(canvas, atlas) {
       const idle = v > 4 ? Math.exp(-((v - 4) % 7) * 1.1) * 0.6 : 0, sw = (Math.exp(-v * 1.6) + idle) * Math.sin(v * 7), k = 3 + Math.round(sw * 3), fall = Math.round((1 - ease(v / 0.25)) * -30);
       put(g, F.ring_back, L.bx, L.by); put(g, F[`tag_${Math.max(0, Math.min(6, k))}`], L.bx, L.by + fall); if (!fall) put(g, F.ring, L.bx, L.by);
     }
-    if (u > 1.3) g.drawImage(L.tag, ax + 1, y2 + cap + 9 - L.tag.top);
+    if (u > 1.3) g.drawImage(L.tag, x0, L.y26 + F.logo_26.h + 13 - L.tag.top);
   }
 
   return {
@@ -263,8 +264,8 @@ export function paintItemFace(canvas, atlas, id, tier = 0) {
 const HELP = [
   ['drag', 'Arraste', ['o kart segue', 'o seu dedo'], 'Arraste o dedo para os lados: o kart vai para onde o dedo vai'],
   ['hold', 'Puxe', ['na curva e solte:', 'ganha turbo'], 'Arraste para dentro da curva e solte para ganhar turbo'],
-  ['slip', 'Vácuo', ['cole em alguém', 'e saia para o lado'], 'Fique atrás de alguém para ganhar velocidade e saia para o lado'],
-  ['tap', 'Toque', ['usa o item. Quanto', 'mais atrás, melhor'], 'Toque rápido usa o item. Quanto mais atrás você está, melhor o item'],
+  ['slip', 'Vácuo', ['cole em alguém', 'e saia de lado'], 'Fique atrás de alguém para ganhar velocidade e saia para o lado'],
+  ['tap', 'Toque', ['usa o item. Atrás,', 'vem item melhor'], 'Toque rápido usa o item. Quanto mais atrás você está, melhor o item'],
   ['swipe', 'Deslize', ['para cima e use', 'o poder'], 'Deslize o dedo para cima para usar o poder, quando a plaqueta encher'],
 ];
 export function createHelp(list, atlas) {
@@ -284,7 +285,7 @@ export function createHelp(list, atlas) {
       const h = Math.min(88, Math.floor(row.clientHeight * view.H / Math.max(1, document.querySelector('#stage').clientHeight)) - 2);   // linhas baixas cortam o punho da luva
       if (h !== H && h > 20) { H = h; for (const [, c] of cells) { c.height = H; c.style.height = `calc(${H} * var(--gp))`; } }
       const u = reduced ? 0.5 : t, mid = H >> 1;
-      for (const [kind, , g] of cells) { g.imageSmoothingEnabled = false; g.clearRect(0, 0, W, H); drawGesture(g, F, kind, W / 2, kind === 'slip' ? mid + 8 : kind === 'swipe' ? mid - 10 : mid - 12, u); }
+      for (const [kind, , g] of cells) { g.imageSmoothingEnabled = false; g.clearRect(0, 0, W, H); drawGesture(g, F, kind, W / 2, kind === 'slip' ? mid + 8 : kind === 'swipe' ? mid - 10 : mid - 12, u, 22); }
     },
   };
 }

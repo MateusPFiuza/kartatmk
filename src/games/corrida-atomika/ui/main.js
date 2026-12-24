@@ -346,7 +346,7 @@ let pendingEntry = null, savedEntry = null;
 
 // ---------- ranking ----------
 function setNote(text, style = 'soft', say = text) { label($('#rank-note'), text, { size: 'S', style, say }); }
-const syncName = () => { const v = $('#rank-name').value; label($('#rank-show'), v || 'Seu nome', { size: 'M', style: v ? 'ink' : 'soft' }); };
+const syncName = () => { const v = $('#rank-name').value; label($('#rank-show'), v || 'Seu nome', { size: 'M', style: v ? 'ink' : 'slate' }); };
 
 async function showRanking(from) {
   rankingReturn = from;
