@@ -58,7 +58,9 @@ try {
     if (phase === 1) {
       await page.waitForFunction(() => globalThis.__corrida.tip === 'start', null, { timeout: 3000 }); await shot('dica-largada');
       await page.waitForFunction(() => globalThis.__corrida.tip === 'steer', null, { timeout: 20000 });
-      await page.waitForFunction(() => globalThis.__corrida.tip === 'box', null, { timeout: 20000 }); await shot('dica-caixa');
+      // quem pega uma caixa ainda na primeira dica não precisa da dica da caixa: o tutorial vai direto para a do item
+      const tip = await (await page.waitForFunction(() => ['box', 'item'].find((t) => globalThis.__corrida.tip === t), null, { timeout: 20000 })).jsonValue();
+      await shot(tip === 'box' ? 'dica-caixa' : 'dica-item');
       await page.waitForFunction(() => localStorage.getItem('corrida-atomika:tutorial') === 'done', null, { timeout: 20000 });
     }
     await page.waitForTimeout(phase === 1 ? 300 : 1800); await shot(`fase${phase}-corrida`);
