@@ -34,7 +34,7 @@
  "cpuSkills": {
   "easy": { "speedFactor": 0.88, "steerGain": 2.2, "reaction": 5, "laneSpread": 0.6, "lineSkill": 0.2, "hazardSkill": 0.35, "boxSeek": 0.25, "itemUse": 0.5, "startBoostChance": 0.1, "driftSkill": 0.15, "trickSkill": 0.3, "lightRate": 0.018 },
   "medium": { "speedFactor": 0.925, "steerGain": 3, "reaction": 8, "laneSpread": 0.45, "lineSkill": 0.5, "hazardSkill": 0.6, "boxSeek": 0.5, "itemUse": 0.75, "startBoostChance": 0.3, "driftSkill": 0.45, "trickSkill": 0.55, "lightRate": 0.026 },
-  "hard": { "speedFactor": 0.915, "steerGain": 3.8, "reaction": 12, "laneSpread": 0.35, "lineSkill": 0.8, "hazardSkill": 0.85, "boxSeek": 0.75, "itemUse": 1, "startBoostChance": 0.55, "driftSkill": 0.75, "trickSkill": 0.8, "lightRate": 0.032 }
+  "hard": { "speedFactor": 0.895, "steerGain": 3.8, "reaction": 12, "laneSpread": 0.35, "lineSkill": 0.8, "hazardSkill": 0.85, "boxSeek": 0.75, "itemUse": 1, "startBoostChance": 0.55, "driftSkill": 0.75, "trickSkill": 0.8, "lightRate": 0.032 }
  },
  "phases": [
   {

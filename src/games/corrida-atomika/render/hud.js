@@ -13,6 +13,9 @@ export function createHud(ctx, atlas) {
   const inset = { top: 0, bottom: 0, corner: 43 };  // área segura do aparelho, em px do jogo
   const word = { img: null, t: 0, life: 0, rank: 0, cool: 0 };
   const tip = { img: null, kind: '', t: 0 };
+  const cut = { t: 9, k: null };        // entrada em cena do poder do jogador
+  const rival = { t: 9, k: null };      // rosto do rival que acabou de usar o poder
+  const heads = new Map();
   const arrow = { x: 0, y: 0, on: 0 };  // seta do tutorial sobre a próxima caixa
   let ready = false, reduced = false, digits = [], go = null, places = [], pos = 0, posT = 0, head = null, powerImg = null, raceRef = null;
 
@@ -24,7 +27,7 @@ export function createHud(ctx, atlas) {
     places = Array.from({ length: 8 }, (_, i) => text(`${i + 1}º`, { size: 'X', style: POS_STYLE[Math.min(i, 3)] }));
     for (const w of ['TURBO!', 'BOA!', 'RETA FINAL!', 'VITÓRIA!', 'CHEGOU!']) big(w);
   }
-  const powerWord = (k) => (k && k.char.power?.name ? powerName(k.char.power.name, styleFrom(k.char.power.colors?.[0] || k.char.kartColor)) : null);
+  const powerWord = (k) => (k && k.char.power?.name ? powerName(k.char.power.name, 'white') : null);
   const big = (str, style = 'sun') => fitText(str, ['X', 'W', 'L', 'K', 'M'], view.W - 14, { style, bounce: true });
 
   /** Nome do poder: se for comprido, quebra em duas linhas perto do meio. */
@@ -37,8 +40,8 @@ export function createHud(ctx, atlas) {
   }
 
   /** Rosto do jogador para a barra de progresso. */
-  function makeHead(k) {
-    const n = 20, c = document.createElement('canvas');
+  function makeHead(k, n = 36) {
+    const c = document.createElement('canvas');
     c.width = c.height = n;
     const g = c.getContext('2d'), r = n / 2;
     const ball = (q, col) => { g.fillStyle = col; for (let y = 0; y < n; y++) { const h = Math.sqrt(Math.max(0, q * q - (y + 0.5 - r) ** 2)); if (h > 0.4) g.fillRect(Math.round(r - h), y, Math.round(r + h) - Math.round(r - h), 1); } };
@@ -56,9 +59,10 @@ export function createHud(ctx, atlas) {
 
   function reset(race) {
     prepare();
+    cut.t = rival.t = 9; heads.clear();
     word.img = null; word.cool = 0; tip.img = null; tip.kind = ''; pos = 0; posT = 0;
     raceRef = race || null;
-    head = race && race.karts[race.playerIndex] ? makeHead(race.karts[race.playerIndex]) : null;
+    head = race && race.karts[race.playerIndex] ? makeHead(race.karts[race.playerIndex], 20) : null;
     if (race) powerImg = powerWord(race.karts[race.playerIndex]);
   }
 
@@ -70,13 +74,17 @@ export function createHud(ctx, atlas) {
   }
 
   function event(e, race) {
+    if (e.type === 'power' && e.k >= 0 && e.k !== race.playerIndex && race.playerIndex >= 0) {
+      const o = race.karts[e.k], me = race.karts[race.playerIndex];
+      if (Math.abs(o.d - me.d) < 420 && (rival.t > 1.1 || !rival.k)) { rival.k = o; rival.t = 0; if (!heads.has(o.i)) heads.set(o.i, makeHead(o)); }
+    }
     if (e.k !== race.playerIndex || e.k < 0) return;
     const me = race.karts[e.k];
     switch (e.type) {
       case 'startboost': say(big('TURBO!'), 2); break;
       case 'driftboost': if (e.x >= 3) say(big('TURBO!', 'pink'), 1); break;
       case 'trick': say(big('BOA!', 'mint'), 1); break;
-      case 'power': if (powerImg) say(powerImg, 3, 0.95); break;
+      case 'power': cut.t = 0; cut.k = me; word.img = null; break;
       case 'lastlap': if (!me.finished) say(big('RETA FINAL!'), 2, 0.95); break;
       case 'finish': say(me.pos === 1 ? big('VITÓRIA!') : big('CHEGOU!', 'sky'), 4, 1.6); break;
       default: break;
@@ -91,6 +99,59 @@ export function createHud(ctx, atlas) {
   }
   /** Entrada com pulo: cresce, passa do ponto e assenta. */
   const pop = (t, d = 0.2) => (reduced || t >= d ? 1 : t < d * 0.6 ? 0.35 + 0.85 * (t / (d * 0.6)) : 1.2 - 0.2 * ((t - d * 0.6) / (d * 0.4)));
+
+  /** Entrada em cena: faixa inclinada com o retrato e o nome do poder, enquanto o tempo corre devagar. */
+  const CUT = 1.05;
+  function cutIn(dt) {
+    if (cut.t >= CUT || !cut.k) return;
+    const { W, H } = view, u = cut.t, k = cut.k, cs = k.char.power?.colors || ['#ffd23f', '#ffffff'], h = 96, y = Math.round(H * 0.17), slope = 0.16;
+    const open = reduced ? 1 : Math.min(1, u / 0.12), close = Math.min(1, (CUT - u) / 0.14), hh = Math.round(h * Math.min(open, close)), mid = y + h / 2;
+    for (let x = 0; x < W; x += 2) {   // colunas de 2 px: borda em degraus, como o resto do jogo
+      const sk = Math.round((W / 2 - x) * slope), top = Math.round(mid - hh / 2 + sk);
+      ctx.fillStyle = '#1c0b33'; ctx.fillRect(x, top - 4, 2, hh + 8);
+      ctx.fillStyle = cs[1]; ctx.fillRect(x, top - 2, 2, hh + 4);
+      ctx.fillStyle = cs[0]; ctx.fillRect(x, top, 2, hh);
+    }
+    if (hh > 60) {
+      ctx.save(); ctx.beginPath(); ctx.moveTo(0, mid - hh / 2 + W / 2 * slope - 34); ctx.lineTo(W, mid - hh / 2 - W / 2 * slope - 34); ctx.lineTo(W, mid + hh / 2 - W / 2 * slope); ctx.lineTo(0, mid + hh / 2 + W / 2 * slope); ctx.clip();
+      ctx.fillStyle = 'rgba(28,11,51,0.28)';
+      for (let i = 0; i < 9; i++) { const lx = W - ((u * 620 + i * 97) % (W + 120)), ly = Math.round(mid - h / 2 + 8 + i * 10); ctx.fillRect(Math.round(lx), ly + Math.round((W / 2 - lx) * slope), 70, 3); }
+      const f = frames[`portrait_${k.charId}`], slide = reduced ? 0 : Math.max(0, 1 - u / 0.2) * -120 + u * 10;
+      if (f) ctx.drawImage(f.img, f.x, f.y, f.w, f.h, Math.round(4 + slide), Math.round(mid + h / 2 - f.h + (W / 2 - 60) * slope + 2), f.w, f.h);
+      ctx.restore();
+      if (powerImg && u > 0.1) { const s = Math.min(1, (W - 112) / powerImg.width) * pop(u - 0.1, 0.18); stamp(powerImg, W - (W - 108) / 2 - 2, mid - 12, s); }
+    }
+    cut.t += dt;
+  }
+  /** Rival usando o poder: o rosto dele entra pela esquerda, sem texto. */
+  function rivalChip(t, dt) {
+    if (rival.t >= 1.3 || !rival.k) return;
+    const u = rival.t, c = heads.get(rival.k.i), cs = rival.k.char.power?.colors || ['#ffffff'], x = Math.round(-44 + 52 * Math.min(1, u / 0.15, (1.3 - u) / 0.15)), y = 62 + inset.top;
+    for (let i = 0; i < 12; i++) { const a = i / 12 * 6.283 + t * 3, r = 21 + ((t * 16 + i | 0) & 1) * 3; ctx.fillStyle = cs[i % cs.length]; ctx.fillRect(Math.round(x + 18 + Math.cos(a) * r) - 2, Math.round(y + 18 + Math.sin(a) * r) - 2, 4, 4); }
+    if (c) ctx.drawImage(c, x, y, 36, 36);
+    rival.t += dt;
+  }
+  /** Perigo: cometa vindo por trás na direção do jogador. */
+  function danger(race, me, t) {
+    for (const p of race.projectiles) {
+      if (!p.active || p.owner === me.i || p.target !== me.i || p.d > me.d || me.d - p.d > 260) continue;
+      if (((t * (me.d - p.d < 110 ? 14 : 7)) | 0) & 1) return;
+      const f = frames.item_comet, y = view.H - 104 - inset.bottom, x = Math.max(24, Math.min(view.W - 24, view.W / 2 + (p.x - me.x) * 1.5));
+      ctx.fillStyle = '#1c0b33'; ctx.fillRect(Math.round(x) - 19, y - 19, 38, 38); ctx.fillStyle = '#ff3b4e'; ctx.fillRect(Math.round(x) - 17, y - 17, 34, 34);
+      if (f) ctx.drawImage(f.img, f.x, f.y, f.w, f.h, Math.round(x) - 15, y - 15, 30, 30);
+      return;
+    }
+  }
+  /** Combo: "x3" acima do botão do poder, com a barra do tempo que falta para emendar. */
+  let comboN = 0, comboPop = 0;
+  function combo(me, dt) {
+    if (!(me.comboT > 0) || me.combo < 2) { comboN = 0; return; }
+    if (me.combo !== comboN) { comboN = me.combo; comboPop = 0; }
+    comboPop += dt;
+    const y = view.H - 92 - inset.bottom;
+    stamp(text(`x${me.combo}`, { size: 'K', style: me.combo >= 5 ? 'pink' : 'sun', bounce: true }), 36, y, pop(comboPop, 0.22));
+    ctx.fillStyle = '#1c0b33'; ctx.fillRect(14, y + 14, 44, 5); ctx.fillStyle = me.combo >= 5 ? '#ff6bd6' : '#ffd23f'; ctx.fillRect(15, y + 15, Math.round(42 * me.comboT / 4), 3);
+  }
 
   function progress(race, me) {
     const x0 = 92, x1 = view.W - inset.corner - 20, y = 20 + inset.top, w = x1 - x0;
@@ -126,6 +187,9 @@ export function createHud(ctx, atlas) {
       if (word.t >= word.life) { word.img = null; word.cool = 3; }
     }
     if (word.cool > 0) word.cool -= dt;
+
+    if (race.state === RUNNING && !me.finished) { danger(race, me, t); combo(me, dt); }
+    rivalChip(t, dt); cutIn(dt);
 
     if (arrow.on > 0) {
       arrow.on -= dt;

@@ -1,5 +1,7 @@
 // Som, partículas e reações da câmera para cada evento da corrida. Textos e avisos ficam no HUD (render/hud.js).
-const ITEM_IDS = ['turbo', 'shield', 'comet', 'blackhole', 'pulse'];
+import { ITEM_IDS } from '../engine/items.js';
+import { powerOf } from '../engine/powers.js';
+
 
 const SPARK = ['#ffffff', '#4fd0ff', '#ffb02e', '#ff6bd6'];
 
@@ -33,12 +35,20 @@ export function createRaceFx({ audio, renderer }) {
           break;
         case 'slip': if (mine) audio.sfx('slip'); break;
         case 'light': audio.sfx('light', r.karts[me]?.light || 0); renderer.burst(e.d, e.x, '#fff2a0', 4, 40); break;
+        case 'combo': if (mine) audio.sfx('combo', e.x); break;
+        case 'ring': renderer.burst(e.d, e.x, k.char.power.colors[0], 10, 110); if (mine) { audio.sfx('ring'); renderer.shake(0.12); } break;
+        case 'dissolve': renderer.burst(e.d, e.x, '#ffffff', 10, 60); renderer.burst(e.d, e.x, '#bfe4ff', 8, 90); if (mine) audio.sfx('dissolve'); break;
+        case 'smash': renderer.burst(e.d, e.x, '#ffb25a', 16, 130); renderer.burst(e.d, e.x, '#8a5a3a', 12, 80); if (mine) { audio.sfx('hit'); renderer.shake(0.2); } break;
+        case 'powerhit':
+          for (const c of k.char.power?.colors || ['#ffffff']) renderer.burst(e.d, r.karts[e.x].x, c, 10, 120);
+          if (mine) { audio.sfx('powerhit'); renderer.shake(0.12); }
+          break;
         case 'nearmiss': if (mine) audio.sfx('nearmiss'); break;
         case 'powerready': if (mine) audio.sfx('powerready'); break;
         case 'power': {
           const c = k.char.power?.colors || ['#ffffff'];
           for (const x of c) renderer.burst(k.d, k.x, x, 14, 120);
-          if (mine) { audio.sfx('power'); renderer.flash(c[0], 0.35); renderer.shake(0.15); }
+          if (mine) { audio.sfx('power'); audio.sfx('p_' + powerOf(k)); renderer.flash(c[0], 0.35); renderer.shake(0.15); }
           break;
         }
         case 'lastlap': audio.setTempo(1.16); audio.sfx('lastlap'); break;

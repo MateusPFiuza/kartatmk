@@ -1,7 +1,8 @@
 // As manobras que dão graça à corrida, todas com um dedo: derrapagem com turbo, salto com manobra, vácuo,
-// passar raspando, medidor de luz e o poder de cada piloto. Sem DOM e sem alocação: roda dentro de stepRace.
+// passar raspando e medidor de luz. O poder de cada piloto fica em powers.js. Sem DOM e sem alocação: roda dentro de stepRace.
 import { curvAt, halfAt } from './track.js';
 import { emit } from './race.js';
+import { addCombo } from './powers.js';
 
 export const DRIFT_LEVELS = Object.freeze([0.55, 1.25, 2.2]);         // carga (s) para as faíscas azul, laranja e rosa
 export const DRIFT_BOOST = Object.freeze([0, 0.55, 0.95, 1.5]);       // turbo (s) ao soltar em cada nível
@@ -36,7 +37,7 @@ export function updateDrift(race, k, dt, steer, held, want) {
     if (release) {
       const lv = k.driftLevel;
       stopDrift(k);
-      if (lv > 0) { giveBoost(k, DRIFT_BOOST[lv]); addLight(race, k, LIGHT_GAIN.drift * lv); emit(race, 'driftboost', k.i, k.d, lv); }
+      if (lv > 0) { giveBoost(k, DRIFT_BOOST[lv]); addLight(race, k, LIGHT_GAIN.drift * lv); emit(race, 'driftboost', k.i, k.d, lv); addCombo(race, k); }
       return;
     }
     const c = curvAt(race.track, k.d) * k.driftDir;
@@ -101,7 +102,7 @@ export function updateAir(race, k, dt) {
 export function doTrick(race, k) {
   if (!k.air || k.tricked || k.stunT > 0) return false;
   k.tricked = true; k.trickT = k.trickMax = 0.5;
-  emit(race, 'trick', k.i, k.d, k.x);
+  emit(race, 'trick', k.i, k.d, k.x); addCombo(race, k);
   return true;
 }
 
@@ -117,7 +118,7 @@ export function updateSlip(race, k, dt) {
   }
   if (!on) { k.slipT = Math.max(0, k.slipT - dt * 2); return; }
   k.slipT += dt;
-  if (k.slipT >= SLIP_SECONDS) { k.slipT = 0; k.slipCd = 2.5; giveBoost(k, 0.8); addLight(race, k, LIGHT_GAIN.slip); emit(race, 'slip', k.i, k.d, k.x); }
+  if (k.slipT >= SLIP_SECONDS) { k.slipT = 0; k.slipCd = 2.5; giveBoost(k, 0.8); addLight(race, k, LIGHT_GAIN.slip); emit(race, 'slip', k.i, k.d, k.x); addCombo(race, k); }
 }
 
 // ---------- luzes e quase batidas ----------
@@ -134,31 +135,5 @@ export function updateLights(race, k, dt) {
 }
 export function nearMiss(race, k, a, step) {
   if (k.d < a.d || k.d - step >= a.d || k.stunT > 0 || k.invulnT > 0 || inAir(k)) return;
-  if (Math.abs(k.x - a.x) < a.r + 17) { addLight(race, k, LIGHT_GAIN.nearmiss); emit(race, 'nearmiss', k.i, a.d, a.x); }
+  if (Math.abs(k.x - a.x) < a.r + 17) { addLight(race, k, LIGHT_GAIN.nearmiss); emit(race, 'nearmiss', k.i, a.d, a.x); addCombo(race, k); }
 }
-
-// ---------- poder do piloto ----------
-// duração por efeito (s): calibrada no teste de equilíbrio, já que cada efeito extra vale um tanto
-export const POWER_SECONDS = { rocket: 2.7, shield: 2.6, item: 2.8, force: 2.8, wind: 2.2, wave: 2.8 };
-export function usePower(race, k) {
-  if (k.light < 1 || k.powerT > 0 || k.stunT > 0 || k.finished) return false;
-  const effect = k.char.power?.effect || 'rocket';
-  k.light = 0;
-  k.powerT = POWER_SECONDS[effect];
-  k.boostT = Math.max(k.boostT, k.powerT);
-  k.v = Math.max(k.v, k.st.maxSpeed);
-  if (effect === 'shield') k.shieldT = Math.max(k.shieldT, 4.5);
-  else if (effect === 'item') { if (!k.item) { k.item = 'comet'; k.ai.itemT = 0; } else k.powerT = k.boostT = POWER_SECONDS.item + 0.4; }
-  else if (effect === 'force') k.invulnT = Math.max(k.invulnT, k.powerT);
-  else if (effect === 'wave') {
-    for (const o of race.karts) {
-      if (o === k || o.finished || Math.abs(o.d - k.d) > 170 || o.shieldT > 0) continue;
-      o.pulseT = Math.max(o.pulseT, 1.1); emit(race, 'pulsed', o.i);
-    }
-  }
-  react(k, 'estrela', 1.4);
-  emit(race, 'power', k.i, k.d, k.x);
-  return true;
-}
-/** Durante o poder "vento", curva e terreno não seguram o kart. */
-export const hasWind = (k) => k.powerT > 0 && k.char.power?.effect === 'wind';
