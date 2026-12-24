@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Corrida Atômika: gerador da pixel art (Pillow + numpy, nada é baixado da internet).
+"""Corrida Atomika: gerador da pixel art (Pillow + numpy, nada é baixado da internet).
 
 Lê src/games/corrida-atomika/data/characters.json e, quando existirem, as fontes em assets/source/:
   photos/<id>.jpg           fotos da line-up (só com autorização; viram retrato 64x64)
@@ -8,7 +8,7 @@ Lê src/games/corrida-atomika/data/characters.json e, quando existirem, as fonte
 Sem essas fontes, tudo cai no desenho procedural daqui. Os sprites de corrida (30x32: c/l/r + 4 de giro), do pódio
 (48x64: 4 quadros), itens, caixas, perigos e decoração são renderizados por tools/sprite3d.py (mini renderizador 3D
 com luz em poucos tons, visual "pré-renderizado") a partir dos modelos em tools/pilots3d.py e tools/props3d.py.
-Saída em src/games/corrida-atomika/assets/: atlas.png + atlas.json, bg-<fase>.png, icon.png.
+Saída em src/games/corrida-atomika/assets/: atlas.png + atlas.json, bg-<fase>.png. O icon.png sai de generate_ui.py.
 Rode de novo depois de trocar uma foto ou fonte:  python3 tools/generate_assets.py
 Toda a arte é original. Cada sprite tem no máximo 16 cores e contorno de 1 px.
 """
@@ -654,17 +654,6 @@ def main():
     # os fundos das fases (panoramas) saem de tools/generate_world.py
     podio = {'id': 'podio', 'palette': {'space': '#0B1033', 'space2': '#3a2a7a', 'accent': '#ffd23f'}}
     background(podio).save(OUT / 'bg-podio.png', optimize=True)
-    jp = next((c for c in chars if c['id'] == 'sao-joao-paulo-ii'), chars[0])
-    icon = limit_colors(outline(pilots3d.icon_kart(jp)), 16)
-    if (OUT / 'chars.json').exists():   # ícone do site: o kart novo dele, de frente
-        c = json.loads((OUT / 'chars.json').read_text())['frames'][f"kart_{jp['id']}_spin4"]
-        fr = Image.open(OUT / 'chars.png').convert('RGBA').crop((c['x'], c['y'], c['x'] + c['w'], c['y'] + c['h']))
-        fr = fr.crop(fr.getbbox())
-        n = max(fr.size)
-        icon = Image.new('RGBA', (n, n))
-        icon.alpha_composite(fr, ((n - fr.width) // 2, n - fr.height))
-        icon = icon.resize((n * 2, n * 2), Image.NEAREST)
-    icon.save(OUT / 'icon.png')
     print(f'atlas {atlas.size[0]}x{atlas.size[1]}, {len(frames)} quadros, máximo {worst[0]} cores ({worst[1]})')
     print('\n'.join(report))
 

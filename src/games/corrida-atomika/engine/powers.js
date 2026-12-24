@@ -16,7 +16,7 @@ import { addLight, giveBoost, react, inAir } from './moves.js';
 export const MAX_FIELDS = 48;
 export const POWER_EFFECTS = Object.freeze(['rays', 'serve', 'giant', 'flight', 'wave', 'rocket', 'tornado', 'orbit', 'tide']);
 // duração (s): é o que o teste de equilíbrio calibra, já que cada poder vale um tanto
-export const POWER_SECONDS = { rays: 3.4, serve: 3.2, giant: 2.3, flight: 2.2, wave: 3.9, rocket: 1.8, tornado: 1.5, orbit: 2.9, tide: 3.5 };
+export const POWER_SECONDS = { rays: 4.5, serve: 2.3, giant: 2, flight: 3.2, wave: 5, rocket: 1.4, tornado: 1.4, orbit: 3.2, tide: 3 };
 export const RAY_LEN = 330, RAY_HALF = 26, RING_SPEED = 300, RING_MAX = 250, ORBIT_R = 27, FLY_Z = 36;
 const SAFE_SECONDS = 4;   // depois de sofrer um poder, o kart fica um tempo sem sofrer outro
 

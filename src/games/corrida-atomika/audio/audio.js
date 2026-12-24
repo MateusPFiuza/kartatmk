@@ -129,6 +129,7 @@ export function createAudio({ muted = false } = {}) {
     driftboost: (t) => { tone(260, t, 0.4, 'sawtooth', 0.14, sfxBus, 1050); hit(t, 0.3, 0.12, sfxBus, 900); },
     jump: (t) => tone(300, t, 0.35, 'triangle', 0.22, sfxBus, 900),
     trick: (t) => { [784, 988, 1318].forEach((f, i) => tone(f, t + i * 0.055, 0.09, 'square', 0.12, sfxBus)); },
+    splash: (t) => { hit(t, 0.5, 0.35, sfxBus, 900); hit(t + 0.06, 0.35, 0.22, sfxBus, 2600); },
     slip: (t) => { hit(t, 0.45, 0.2, sfxBus, 1500); tone(420, t, 0.4, 'triangle', 0.14, sfxBus, 1100); },
     // as luzes sobem de nota conforme o medidor enche
     light: (t, v) => { const n = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24][Math.min(10, Math.floor(v * 10))]; tone(midiHz(74 + n), t, 0.09, 'square', 0.09, sfxBus); tone(midiHz(86 + n), t + 0.03, 0.1, 'triangle', 0.07, sfxBus); },

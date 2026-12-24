@@ -1,11 +1,11 @@
 // Race simulation: fixed-step, allocation-free in the hot loop (karts, projectiles, traps and events are preallocated pools).
 // No DOM, no timers: the UI calls stepRace(race, dt, input) at 60 Hz; the balance test calls it headless.
 import { deriveStats } from './stats.js';
-import { curvAt, halfAt } from './track.js';
+import { curvAt, halfAt, zoneAt } from './track.js';
 import { rankKarts } from './scoring.js';
-import { rollItem, ITEM_IDS } from './items.js';
+import { rollItem, luckyPosition, ITEM_IDS, ITEM_TIER } from './items.js';
 import { aiControl, aiUseItem, AUTO_ITEM_SKILL } from './ai.js';
-import { updateDrift, lateralSpeed, updateAir, updateSlip, updateLights, nearMiss, doTrick, inAir, addLight, react, LIGHT_GAIN } from './moves.js';
+import { steerByAim, driftByAim, SLIP_SPEED, updateDrift, lateralSpeed, updateAir, updateSlip, updateLights, nearMiss, doTrick, inAir, addLight, react, LIGHT_GAIN } from './moves.js';
 import { usePower, updatePower, updateFields, updateMagnet, updateNova, addCombo, updateCombo, powerOf, makeFields } from './powers.js';
 
 export const COUNTDOWN = 0, RUNNING = 1, DONE = 2;
@@ -26,7 +26,9 @@ export function createRace({ phase, track, roster, playerIndex = -1, physics, cp
       item: null, boostT: 0, shieldT: 0, stunT: 0, pulseT: 0, invulnT: 0, spin: 0,
       z: 0, vz: 0, landT: 0, trickT: 0, trickMax: 0.5, tricked: false,          // salto e manobra
       driftDir: 0, driftT: 0, driftLevel: 0, lockT: 0,                          // derrapagem
-      slipT: 0, slipCd: 0, air: false, light: 0, emote: '', emoteT: 0,              // vácuo, medidor de luz (0..1), reação
+      aiming: false, aimX: (i % 2 ? 0.32 : -0.32) * phase.width / 2, aimV: 0, pushX: 0, straightT: 0,   // direção no toque
+      zone: null, water: false, fly: false, flyT: 0, itemTier: 0,               // trechos especiais e força do item
+      slipT: 0, slipCd: 0, slip: 0, slipOn: -1, air: false, light: 0, emote: '', emoteT: 0,              // vácuo, medidor de luz (0..1), reação
       powerT: 0, powerMax: 1, powerN: 0, safeT: 0, magnetT: 0, magnetOn: -1, novaT: 0, combo: 0, comboT: 0,   // poder, itens especiais, combo
       offTrack: false, inDust: false, finished: false, finishTime: 0, pos: i + 1,
       startTapped: false, startTries: 0,
@@ -85,7 +87,8 @@ function giveStartBoost(race, k) {
 }
 
 /**
- * input (player kart, ignored when playerIndex < 0): { steer: -1..1, useItem, usePower, held, drift }.
+ * input (player kart, ignored when playerIndex < 0): { steer: -1..1, useItem, usePower, held, drift, aim, move }.
+ * aim = true: touch steering. The kart goes where the finger goes: move = finger travel since the last step, held = finger down.
  * held = the finger is still down (keeps a drift alive; without it, any steering counts as held).
  * drift = -1, 0 or 1 asks for a drift directly (autopilot and simulated players); leave it out for a person.
  */
@@ -112,11 +115,13 @@ export function stepRace(race, dt, input) {
   for (let i = 0; i < karts.length; i++) {
     const k = karts[i];
     if (k.isPlayer && !k.finished) {
-      k.steer = input ? input.steer : 0;
+      k.aiming = !!input?.aim;
+      if (k.aiming) steerByAim(race, k, input.move || 0, dt); else { k.steer = input ? input.steer : 0; k.aimX = k.x; }
       if (input && input.useItem && !doTrick(race, k)) { if (k.item) useItem(race, k); else usePower(race, k); }
       else if (race.playerAutoItem && k.item) aiUseItem(race, k, dt, AUTO_ITEM_SKILL);
       if (input && input.usePower) usePower(race, k);
-      updateDrift(race, k, dt, k.steer, input ? input.held ?? Math.abs(k.steer) > 0.1 : false, input?.drift ?? null);
+      if (k.aiming) driftByAim(race, k, input.move || 0, !!input.held, dt);
+      else updateDrift(race, k, dt, k.steer, input ? input.held ?? Math.abs(k.steer) > 0.1 : false, input?.drift ?? null);
     } else {
       aiControl(race, k, dt);
       if (!k.finished) {
@@ -169,7 +174,9 @@ function moveKart(race, k, dt) {
   if (k.invulnT > 0) k.invulnT -= dt;
   if (k.powerT > 0) k.powerT -= dt;
   if (k.emoteT > 0) k.emoteT -= dt;
-  const air = inAir(k), wind = powerOf(k) === 'tornado', free = air || wind;   // no ar ou com o poder do vento, curva e terreno não seguram
+  const zn = k.zone = zoneAt(tr, k.d), wet = !!zn && zn.type === 'water' && k.z <= 0 && !k.finished;
+  if (wet !== k.water) { k.water = wet; if (wet) emit(race, 'splash', k.i, k.d, k.x); }
+  const air = inAir(k), wind = powerOf(k) === 'tornado', free = air || wind || k.fly || wet;   // no ar ou com o poder do vento, curva e terreno não seguram
 
   // grip limit: on a curve no kart can go faster than its lateral grip allows (depends on Control, not on Speed).
   // A turbo raises the limit a little, so using it in a curve is still felt (and the stronger drift is the price).
@@ -182,8 +189,9 @@ function moveKart(race, k, dt) {
   }
   // CPU difficulty and rubber banding apply after the grip limit, so they also count on curves
   if (!k.isPlayer) maxV *= race.skill.speedFactor * k.ai.rubber;
+  if (k.slip > 0) maxV *= 1 + SLIP_SPEED * k.slip;   // vácuo: vale também na curva
   const half = halfAt(tr, k.d);
-  k.offTrack = !air && Math.abs(k.x) > half + 3;
+  k.offTrack = !air && !k.fly && Math.abs(k.x) > half + 3;
   if (k.offTrack && !wind) maxV *= 1 - (1 - P.offTrackFactor) * st.roughTake;
   k.inDust = false;
   if (!free) for (const z of tr.dust) {
@@ -204,7 +212,7 @@ function moveKart(race, k, dt) {
     k.spin = 0;
     // acceleration fades near top speed, so Acceleration matters on every curve exit, not only at the start
     // turbo pushes hard (no falloff) so the +35% arrives right away
-    const a = k.boostT > 0 ? st.accel * 4 : st.accel * (1 - P.accelFalloff * (k.v / st.maxSpeed));
+    const a = k.boostT > 0 ? st.accel * 4 : k.slip > 0.2 ? st.accel * 1.6 : st.accel * (1 - P.accelFalloff * (k.v / st.maxSpeed));
     if (k.v < maxV) k.v = Math.min(maxV, k.v + a * dt);
     else k.v = Math.max(maxV, k.v - Math.max(90, (k.v - maxV) * 3) * dt);
   }
@@ -215,8 +223,8 @@ function moveKart(race, k, dt) {
   const cHere = curvAt(tr, k.d);
   let drift = cHere * k.v * k.v * P.centrifugal;
   if (k.isPlayer) drift *= 1 - num(P.playerDriftAssist, 0);
-  if (air) drift = 0;
-  k.x += (lateralSpeed(race, k, steer) - drift + k.bumpV) * dt;
+  if (air || k.fly) drift = 0;
+  k.x += ((k.aiming ? (k.stunT > 0 ? 0 : k.aimV) : lateralSpeed(race, k, steer) - drift) + k.bumpV) * dt;
   k.bumpV *= Math.max(0, 1 - 8 * dt);
   const lim = half + P.shoulder;
   if (k.x > lim) k.x = lim; else if (k.x < -lim) k.x = -lim;
@@ -244,7 +252,9 @@ function moveKart(race, k, dt) {
     if (Math.abs(k.d - b.d) < 8 && Math.abs(k.x - b.x) < 11) {
       b.respawn = race.itemsCfg.boxRespawnSeconds;
       if (!k.item && !k.finished) {
-        k.item = rollItem(k.pos, race.itemsCfg, race.rng);
+        const lead = race.karts[race.order[0]];
+        k.item = rollItem(luckyPosition(k.pos, lead ? lead.d - k.d : 0, race.itemsCfg, race.karts.length), race.itemsCfg, race.rng);
+        k.itemTier = ITEM_TIER[k.item];
         k.ai.itemT = 0;
         emit(race, 'pickup', k.i, b.d, b.x);
       } else emit(race, 'boxbreak', k.i, b.d, b.x);

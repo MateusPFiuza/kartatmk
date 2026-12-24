@@ -4,32 +4,35 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
   <meta name="theme-color" content="#1A211D">
-  <meta name="description" content="Corrida Atômika: mini game de kart do Geração Atômika 2026.">
-  <title>Corrida Atômika</title>
+  <meta name="description" content="Corrida Atomika: mini game de kart do Geração Atomika 2026.">
+  <title>Corrida Atomika</title>
   <link rel="icon" href="src/games/corrida-atomika/assets/icon.png">
+  <link rel="apple-touch-icon" href="src/games/corrida-atomika/assets/icon.png">
   <link rel="stylesheet" href="src/games/corrida-atomika/ui/style.css">
 </head>
 <body>
-  <main id="stage" aria-label="Corrida Atômika">
+  <main id="stage" aria-label="Corrida Atomika">
     <canvas id="game" width="180" height="320" aria-hidden="true"></canvas>
 
-    <section class="screen" id="scr-loading" role="status" aria-label="Carregando"><div class="dots" aria-hidden="true"><i></i><i></i><i></i></div></section>
+    <section class="screen" id="scr-loading" role="status" aria-label="Carregando"><div class="bars" aria-hidden="true"><i></i><i></i><i></i></div></section>
 
     <section class="screen" id="scr-title" hidden>
-      <h1 class="logo" aria-label="Corrida Atômika"><canvas id="logo" width="264" height="136" aria-hidden="true"></canvas></h1>
-      <p class="lb" data-t="Geração Atômika 2026" data-f="S white"></p>
-      <button class="tapzone" data-act="play"><span class="lb" data-t="Toque" data-f="K white b"></span><span class="lb" data-t="para correr" data-f="K sun b"></span></button>
-      <div class="row">
-        <button class="btn" data-act="howto" aria-label="Como jogar"><i class="ic" data-ic="ic_hand"></i><span class="lb" data-t="Ajuda" data-f="S white"></span></button>
-        <button class="btn" data-act="ranking" aria-label="Ranking"><i class="ic" data-ic="ic_cup"></i><span class="lb" data-t="Ranking" data-f="S white"></span></button>
+      <canvas id="logo" aria-hidden="true"></canvas>
+      <h1 class="sr">Corrida Atomika</h1>
+      <div class="stack foot">
+        <button class="btn main" data-plate="primary" data-act="play"><span class="lb" data-t="Jogar" data-f="L ink"></span></button>
+        <div class="row">
+          <button class="btn" data-plate="dark" data-act="howto" aria-label="Como jogar"><span class="lb" data-t="Ajuda" data-f="M white"></span></button>
+          <button class="btn" data-plate="dark" data-act="ranking"><span class="lb" data-t="Ranking" data-f="M white"></span></button>
+        </div>
       </div>
     </section>
 
     <section class="screen solid" id="scr-howto" hidden aria-label="Como jogar">
       <button class="round tl" data-act="back" aria-label="Voltar"><i class="ic" data-ic="ic_back"></i></button>
-      <h2 class="lb" data-t="Ajuda" data-f="L sun b"></h2>
+      <h2 class="lb head" data-t="Ajuda" data-f="W white"></h2>
       <ul class="howto" id="howto"></ul>
-      <button class="btn sun big" data-act="play-tips"><span class="lb" data-t="Jogar" data-f="K white b"></span></button>
+      <button class="btn main" data-plate="primary" data-act="play-tips"><span class="lb" data-t="Jogar" data-f="L ink"></span></button>
     </section>
 
     <section class="screen solid" id="scr-select" hidden aria-label="Escolha o piloto">
@@ -39,16 +42,17 @@
       <p id="sel-power" hidden></p>
       <dl class="stats" id="sel-stats"></dl>
       <div class="grid" id="sel-grid" role="radiogroup" aria-label="Pilotos"></div>
-      <button class="btn sun big" data-act="confirm"><span class="lb" data-t="Correr" data-f="K white b"></span></button>
+      <button class="btn main" data-plate="primary" data-act="confirm"><span class="lb" data-t="Correr" data-f="L ink"></span></button>
     </section>
 
     <section class="screen" id="scr-intro" hidden>
-      <div class="poster">
-        <p id="intro-tag"></p>
+      <div class="poster" data-plate="poster">
+        <canvas id="intro-panels" aria-hidden="true"></canvas>
+        <p id="intro-tag" class="sr"></p>
         <h2 id="intro-name"></h2>
         <p id="intro-diff"></p>
+        <button class="btn main" data-plate="primary" data-act="start"><span class="lb" data-t="Começar" data-f="L ink"></span></button>
       </div>
-      <button class="btn sun big" data-act="start"><span class="lb" data-t="Começar" data-f="K white b"></span></button>
     </section>
 
     <div id="hud" hidden>
@@ -58,13 +62,13 @@
       <p id="say" class="sr" aria-live="polite"></p>
     </div>
 
-    <section class="screen veil" id="scr-pause" hidden aria-label="Pausa">
-      <h2 class="lb" data-t="Pausa" data-f="X sun b"></h2>
+    <section class="screen solid" id="scr-pause" hidden aria-label="Pausa">
+      <h2 class="lb" data-t="Pausa" data-f="X white"></h2>
       <div class="stack">
-        <button class="btn sun big" data-act="resume"><span class="lb" data-t="Continuar" data-f="K white b"></span></button>
-        <button class="btn" id="btn-sound" type="button" aria-pressed="true" aria-label="Som"><i class="ic" data-ic="ic_sound" id="sound-ic"></i><span class="lb" data-t="Som" data-f="M white"></span></button>
-        <button class="btn" data-act="restart"><i class="ic" data-ic="ic_retry"></i><span class="lb" data-t="Reiniciar" data-f="M white"></span></button>
-        <button class="btn" data-act="quit"><i class="ic" data-ic="ic_flag"></i><span class="lb" data-t="Sair" data-f="M white"></span></button>
+        <button class="btn main" data-plate="primary" data-act="resume"><span class="lb" data-t="Continuar" data-f="L ink"></span></button>
+        <button class="btn line" id="btn-sound" type="button" aria-pressed="true" aria-label="Som"><span id="sound-lb"></span><i class="ic" data-ic="ic_sound" id="sound-ic"></i></button>
+        <button class="btn line" data-act="restart"><span class="lb" data-t="Recomeçar" data-f="M white"></span></button>
+        <button class="btn line" data-act="quit"><span class="lb" data-t="Sair" data-f="M white"></span></button>
       </div>
     </section>
 
@@ -72,37 +76,36 @@
       <h2 id="res-title"></h2>
       <p id="res-sub"></p>
       <ol class="table" id="res-table"></ol>
-      <button class="btn sun big" data-act="next" id="btn-next"></button>
+      <button class="btn main" data-plate="primary" data-act="next" id="btn-next"></button>
     </section>
 
     <section class="screen" id="scr-podium" hidden>
       <h2 id="pod-title"></h2>
-      <div class="stack" id="pod-actions" hidden>
-        <button class="btn" data-act="ranking" id="btn-pod-ranking"><i class="ic" data-ic="ic_cup"></i><span class="lb" data-t="Ranking" data-f="M white"></span></button>
-        <button class="btn sun big" data-act="again"><span class="lb" data-t="De novo!" data-f="K white b"></span></button>
+      <div class="stack foot" id="pod-actions" hidden>
+        <button class="btn main" data-plate="primary" data-act="ranking" id="btn-pod-ranking"><span class="lb" data-t="Ranking" data-f="L ink"></span></button>
+        <button class="btn" data-plate="dark" data-act="again"><span class="lb" data-t="Correr de novo" data-f="M white"></span></button>
       </div>
     </section>
 
     <section class="screen solid" id="scr-ranking" hidden>
       <button class="round tl" data-act="close-ranking" aria-label="Voltar"><i class="ic" data-ic="ic_back"></i></button>
-      <h2 class="lb" data-t="Ranking" data-f="L sun b"></h2>
+      <h2 class="lb head" data-t="Ranking" data-f="W white"></h2>
       <form id="rank-form" hidden>
         <p id="rank-mine"></p>
-        <div class="row">
-          <label class="field"><span class="sr">Seu nome no ranking (opcional)</span><span id="rank-show" aria-hidden="true"></span>
+          <label class="field" data-plate="input"><span class="sr">Seu nome no ranking (opcional)</span><span id="rank-show" aria-hidden="true"></span>
             <input id="rank-name" maxlength="12" autocomplete="nickname" autocapitalize="characters" enterkeyhint="done" spellcheck="false"></label>
-          <button class="btn sun" type="submit"><span class="lb" data-t="Salvar" data-f="M white"></span></button>
-        </div>
+          <button class="btn main" data-plate="primary" type="submit"><span class="lb" data-t="Salvar" data-f="L ink"></span></button>
       </form>
       <p id="rank-note" role="status"></p>
       <ol class="table" id="rank-table"></ol>
-      <div id="rank-empty" hidden><i class="ic" id="rank-cup"></i><p class="lb" data-t="Seja o primeiro!" data-f="M sun b"></p></div>
+      <div id="rank-empty" hidden><i class="ic" id="rank-cup"></i><p class="lb" data-t="Seja o primeiro" data-f="K white"></p></div>
     </section>
 
     <button id="btn-mute" class="round tr" hidden aria-label="Desligar som" aria-pressed="false"><i class="ic" data-ic="ic_sound" id="mute-ic"></i></button>
+    <canvas id="sweep" hidden aria-hidden="true"></canvas>
   </main>
 
-  <div id="rotate" role="alert"><i class="ic" data-ic="ic_phone"></i><p class="lb" data-t="Gire o celular" data-f="K white b"></p></div>
+  <div id="rotate" role="alert"><i class="ic" data-ic="ic_phone"></i><p class="lb" data-t="Gire o celular" data-f="K white"></p></div>
   <noscript>Ative o JavaScript para jogar.</noscript>
   <script type="module" src="src/games/corrida-atomika/ui/main.js"></script>
 </body>

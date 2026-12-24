@@ -1,4 +1,4 @@
-"""Corrida Atômika: mini renderizador 3D para sprites com cara de "pré-renderizado" (anos 90).
+"""Corrida Atomika: mini renderizador 3D para sprites com cara de "pré-renderizado" (anos 90).
 
 Cada modelo é um conjunto de primitivas SDF (elipsoide, caixa arredondada, cápsula, cilindro). Um raio ortográfico por
 pixel (numpy, sem antialias) acha a superfície; a luz vem do alto à esquerda e a intensidade vira 4 tons de uma rampa de

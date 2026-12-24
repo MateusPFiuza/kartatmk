@@ -1,5 +1,5 @@
 {
-  "_comment": "Pesos relativos por faixa de posição. O Pulso Solar só sai a partir de minPosition, mesmo que o peso esteja preenchido em outra faixa.",
+  "_comment": "Quanto mais atrás, melhor o item. gapSteps: cada distância até o líder (px) que passa conta como mais uma posição para trás. Pesos relativos por faixa de posição. O Pulso Solar só sai a partir de minPosition, mesmo que o peso esteja preenchido em outra faixa.",
   "boxRespawnSeconds": 5,
   "items": {
     "turbo": { "name": "Turbo Foguete", "durationSeconds": 1.6, "speedBonus": 0.35 },
@@ -11,11 +11,12 @@
     "magnet": { "name": "Ímã de Plasma", "durationSeconds": 2.4 },
     "nova": { "name": "Núcleo Atômico", "durationSeconds": 4.5 }
   },
+  "gapSteps": [450, 1000],
   "brackets": [
-    { "from": 1, "to": 1, "weights": { "turbo": 10, "shield": 45, "comet": 10, "blackhole": 35, "pulse": 0, "triple": 0, "magnet": 0, "nova": 0 } },
-    { "from": 2, "to": 3, "weights": { "turbo": 18, "shield": 26, "comet": 20, "blackhole": 20, "pulse": 0, "triple": 6, "magnet": 10, "nova": 0 } },
-    { "from": 4, "to": 5, "weights": { "turbo": 24, "shield": 13, "comet": 20, "blackhole": 13, "pulse": 0, "triple": 14, "magnet": 16, "nova": 0 } },
-    { "from": 6, "to": 7, "weights": { "turbo": 28, "shield": 4, "comet": 22, "blackhole": 3, "pulse": 8, "triple": 13, "magnet": 14, "nova": 8 } },
-    { "from": 8, "to": 8, "weights": { "turbo": 26, "shield": 0, "comet": 20, "blackhole": 0, "pulse": 14, "triple": 14, "magnet": 10, "nova": 16 } }
+    { "from": 1, "to": 1, "weights": { "turbo": 8, "shield": 46, "comet": 2, "blackhole": 44, "pulse": 0, "triple": 0, "magnet": 0, "nova": 0 } },
+    { "from": 2, "to": 3, "weights": { "turbo": 22, "shield": 24, "comet": 24, "blackhole": 18, "pulse": 0, "triple": 2, "magnet": 10, "nova": 0 } },
+    { "from": 4, "to": 5, "weights": { "turbo": 30, "shield": 9, "comet": 21, "blackhole": 6, "pulse": 0, "triple": 14, "magnet": 18, "nova": 2 } },
+    { "from": 6, "to": 7, "weights": { "turbo": 24, "shield": 2, "comet": 12, "blackhole": 0, "pulse": 12, "triple": 22, "magnet": 14, "nova": 14 } },
+    { "from": 8, "to": 8, "weights": { "turbo": 16, "shield": 0, "comet": 6, "blackhole": 0, "pulse": 14, "triple": 24, "magnet": 10, "nova": 30 } }
   ]
 }

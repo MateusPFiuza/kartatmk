@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Corrida Atômika: cenários (panoramas do céu e objetos ao lado da pista), luzes e rampas.
+"""Corrida Atomika: cenários (panoramas do céu e objetos ao lado da pista), luzes e rampas.
 
 Entradas em assets/source/world/: pano-<fase>.png (paisagem larga) e props-<fase>.png (folha 3x2 em fundo magenta),
 imagens originais geradas para este jogo. Saídas: assets/bg-<fase>.png, assets/world.png e assets/world.json.
@@ -17,16 +17,19 @@ SRC = ROOT / 'assets' / 'source' / 'world'
 OUT = ROOT / 'src' / 'games' / 'corrida-atomika' / 'assets'
 
 # folha 3x2 de cada fase, na ordem em que os objetos aparecem: (nome, largura em px do jogo).
-# 'objetos' tem os itens da pista, iguais nas três fases; os quadros de animação saem deles em animate()
+# 'objetos' tem os itens da pista, iguais em todas as fases; os quadros de animação saem deles em animate()
 SHEETS = {
     'orbita': [('w_beacon', 24), ('w_panel', 128), ('w_dome', 128), ('w_dish', 92), ('w_rocket', 84), ('w_gate_orbita', 250)],
     'nebulosa': [('w_lamp', 26), ('w_crystal_a', 72), ('w_crystal_b', 108), ('w_bloom', 88), ('w_jelly', 80), ('w_gate_nebulosa', 230)],
     'asteroides': [('w_lantern', 26), ('w_rock_a', 80), ('w_rock_b', 132), ('w_vent', 78), ('w_drill', 112), ('w_gate_asteroides', 216)],
     'evento': [('w_sign', 128), ('w_crowd', 132), ('w_speakers', 74), ('w_flag', 44), ('w_stage', 156), ('w_tires', 104)],   # identidade do Geração Atomika
+    'cidade': [('w_post', 40), ('w_ipe', 124), ('w_casas', 150), ('w_velha', 128), ('w_canoa', 122), ('w_gate_aparecida', 250)],   # Aparecida, SP
+    'rota': [('w_bondinho', 96), ('w_torre', 84), ('aro', 132), ('w_boia', 46), ('w_balao', 84), ('onda', 170)],
+    'kit': [('asa_1', 142), ('asa_0', 78), ('boia_kart', 108), ('agua_0', 118), ('agua_1', 118), ('w_nuvem', 150)],   # peças do kart no voo e na água
     'objetos': [('box_a', 62), ('box_b', 62), ('rock', 84), ('hole_a', 92), ('comet_a', 44), ('ramp', 190)],
 }
 PANO_W, PANO_BLEND = 400, 14
-PANO_CROP = {'orbita': (0.0, 0.86), 'nebulosa': (0.0, 0.88), 'asteroides': (0.0, 0.92)}
+PANO_CROP = {'aparecida': (0.0, 0.97), 'orbita': (0.0, 0.86), 'nebulosa': (0.0, 0.88), 'asteroides': (0.0, 0.92)}
 
 
 def panorama(pid):
@@ -45,7 +48,7 @@ def panorama(pid):
 
 
 def sheet(pid):
-    return SRC / (f'{pid}.png' if pid in ('objetos', 'evento') else f'props-{pid}.png')
+    return SRC / (f'{pid}.png' if pid in ('objetos', 'evento', 'cidade', 'rota', 'kit') else f'props-{pid}.png')
 
 
 def cutouts(pid):
@@ -139,9 +142,9 @@ def pack(frames, width=1024):
 
 def main():
     frames = {f'light_{f}': light(f) for f in range(4)}
+    for pid in PANO_CROP:
+        panorama(pid).save(OUT / f'bg-{pid}.png', optimize=True)
     for pid in SHEETS:
-        if (SRC / f'pano-{pid}.png').exists():
-            panorama(pid).save(OUT / f'bg-{pid}.png', optimize=True)
         if sheet(pid).exists():
             fr = dict(cutouts(pid))
             frames.update(animate(fr) if pid == 'objetos' else fr)

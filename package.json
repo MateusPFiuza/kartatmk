@@ -2,12 +2,13 @@
   "name": "corrida-atomika",
   "private": true,
   "type": "module",
-  "description": "Mini game de kart do Geração Atômika 2026 (Canvas 2D, sem framework).",
+  "description": "Mini game de kart do Geração Atomika 2026 (Canvas 2D, sem framework).",
   "scripts": {
     "start": "node tools/serve.mjs 8080",
     "test": "node --test tests/unit/*.test.mjs",
     "balance": "node tools/balance.mjs 300",
-    "assets": "python3 tools/generate_assets.py && python3 tools/generate_world.py && python3 tools/generate_ui.py && python3 tools/generate_sprites.py",
+    "assets": "python3 tools/generate_assets.py && python3 tools/generate_world.py && python3 tools/generate_sprites.py",
+    "assets:ui": "python3 tools/generate_ui.py",
     "e2e": "node tests/e2e/flow.mjs",
     "perf": "node tests/e2e/perf.mjs"
   },

@@ -13,7 +13,7 @@ export function createRaceFx({ audio, renderer }) {
       switch (e.type) {
         case 'count': audio.sfx('count'); break;
         case 'go': audio.sfx('go'); break;
-        case 'startboost': if (mine) audio.sfx('startboost'); break;
+        case 'startboost': renderer.puffs(k.d - 10, k.x, '#e6dfd2', 8, 60); if (mine) audio.sfx('startboost'); break;
         case 'pickup': if (mine) audio.sfx('pickup'); renderer.burst(e.d, e.x, '#ffe28a', 10); break;
         case 'boxbreak': if (mine) audio.sfx('boxbreak'); renderer.burst(e.d, e.x, '#ffe28a', 6); break;
         case 'use': { const n = ITEM_IDS[e.x]; if (mine || n === 'pulse') audio.sfx(n); break; }
@@ -30,10 +30,14 @@ export function createRaceFx({ audio, renderer }) {
         case 'jump': if (mine) audio.sfx('jump'); break;
         case 'trick': if (mine) audio.sfx('trick'); break;
         case 'land':
-          renderer.burst(k.d, k.x, e.x ? '#ffd23f' : '#d8e0ff', e.x ? 14 : 7, 70);
+          renderer.burst(k.d, k.x, e.x ? '#eab857' : '#fff0e1', e.x ? 14 : 5, 70); renderer.puffs(k.d, k.x, '#e6dfd2', 9, 75);
           if (mine) { audio.sfx(e.x ? 'driftboost' : 'bump'); renderer.shake(0.1); }
           break;
-        case 'slip': if (mine) audio.sfx('slip'); break;
+        case 'slipin': if (mine) audio.sfx('slip'); break;
+        case 'slip': if (mine) { audio.sfx('driftboost'); renderer.puffs(k.d, k.x, '#fff0e1', 8, 70); } break;
+        case 'takeoff': if (mine) { audio.sfx('jump'); audio.sfx('slip'); } renderer.puffs(k.d, k.x, '#fff0e1', 6, 60); break;
+        case 'hoop': r.track.rings.forEach((q) => { if (q.d === e.d) q.hitT = r.t; }); for (const c of ['#eab857', '#e66131', '#c92131']) renderer.burst(e.d, e.x, c, 5, 90); if (mine) audio.sfx('ring'); break;
+        case 'splash': renderer.burst(e.d, e.x, '#e8fbff', 14, 95); renderer.burst(e.d, e.x, '#5fc8e0', 8, 70); if (mine) { audio.sfx('splash'); renderer.shake(0.1); } break;
         case 'light': audio.sfx('light', r.karts[me]?.light || 0); renderer.burst(e.d, e.x, '#fff2a0', 4, 40); break;
         case 'combo': if (mine) audio.sfx('combo', e.x); break;
         case 'ring': renderer.burst(e.d, e.x, k.char.power.colors[0], 10, 110); if (mine) { audio.sfx('ring'); renderer.shake(0.12); } break;
@@ -52,7 +56,7 @@ export function createRaceFx({ audio, renderer }) {
           break;
         }
         case 'lastlap': audio.setTempo(1.16); audio.sfx('lastlap'); break;
-        case 'finish': if (mine) audio.sfx('finish'); break;
+        case 'finish': if (mine) { audio.sfx('finish'); renderer.motion.confetti(k.pos <= 3 ? 80 : 30); } break;
         default: break;
       }
     }
