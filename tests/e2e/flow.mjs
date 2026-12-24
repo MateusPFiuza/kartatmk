@@ -41,9 +41,11 @@ const lint = async (name) => {
   });
   if (bad.length) throw new Error(`${name}: ${bad.join('; ')}`);
 };
-const shot = async (name) => { await lint(name); await page.waitForTimeout(250); await page.screenshot({ path: `${OUT}${String(++n).padStart(2, '0')}-${name}.png` }); console.log('  ok', name); };
+const shot = async (name) => { await page.waitForSelector('.leaving', { state: 'detached', timeout: 2000 }); await lint(name); await page.waitForTimeout(250); await page.screenshot({ path: `${OUT}${String(++n).padStart(2, '0')}-${name}.png` }); console.log('  ok', name); };
 const visible = (id, timeout = 15000) => page.waitForSelector(`#scr-${id}:not([hidden])`, { timeout });
 
+// at 8x a tip can last less than a screenshot: remember every tip that was shown
+await page.addInitScript(() => { globalThis.__tips = new Set(); const f = () => { const t = globalThis.__corrida?.tip; if (t) globalThis.__tips.add(t); requestAnimationFrame(f); }; f(); });
 try {
   await page.goto(`http://127.0.0.1:${PORT}/?autopilot=1&speed=8&seed=11`);
   await visible('title'); await page.waitForTimeout(600); await shot('titulo');
@@ -57,7 +59,7 @@ try {
     await page.click('[data-act=start]');
     if (phase === 1) {
       await page.waitForFunction(() => globalThis.__corrida.tip === 'start', null, { timeout: 3000 }); await shot('dica-largada');
-      await page.waitForFunction(() => globalThis.__corrida.tip === 'steer', null, { timeout: 20000 });
+      await page.waitForFunction(() => globalThis.__tips.has('steer'), null, { timeout: 20000 });
       await page.waitForFunction(() => globalThis.__corrida.tip === 'box', null, { timeout: 20000 }); await shot('dica-caixa');
       await page.waitForFunction(() => localStorage.getItem('corrida-atomika:tutorial') === 'done', null, { timeout: 20000 });
     }
